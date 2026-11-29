@@ -1,6 +1,7 @@
 """End-to-end: the real integration in a real Home Assistant, talking to a fake hood."""
 import asyncio
 import json
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
@@ -31,6 +32,7 @@ class FakeHood:
         }
         self.updates: list[dict] = []
         self.sockets: list[web.WebSocketResponse] = []
+        self.password = PASSWORD  # change it to see how the integration reacts
 
     async def handler(self, request: web.Request) -> web.WebSocketResponse:
         ws = web.WebSocketResponse()
@@ -43,7 +45,7 @@ class FakeHood:
             payload = json.loads(msg.data)
             req = payload["Request"].lower()
             if req == "authenticate":
-                authenticated = payload["Data"]["Code"] == PASSWORD
+                authenticated = payload["Data"]["Code"] == self.password
                 await ws.send_json({"Response": "Authenticate", "Status": 200 if authenticated else 401})
             elif req == "protocolversion":
                 await ws.send_json({"Response": "ProtocolVersion", "Status": 200,
@@ -460,9 +462,10 @@ async def test_odd_notifications_do_not_disturb_the_state(hass, entry, hood, nam
 async def test_notifications_arrive_after_a_reconnect(hass, entry, hood):
     """After the hood drops us the integration reconnects, and the remote works again."""
     fan_id = entity_id(hass, "fan", "fan")
-    for ws in list(hood.sockets):
-        await ws.close()
-    await settle(hass, 0.3)
+    with patch("custom_components.thermex_api.hub.MIN_CONNECTION_LIFETIME_PAUSE", 0):
+        for ws in list(hood.sockets):
+            await ws.close()
+        await settle(hass, 0.3)
 
     for _ in range(60):
         await asyncio.sleep(0.25)
@@ -575,3 +578,97 @@ async def test_the_sensors_use_the_alert_hours_from_the_options(hass, entry, hoo
     await settle(hass)
 
     assert float(hass.states.get(entity_id(hass, "sensor", "hours_until_cleaning")).state) == 12.0
+
+
+# --- Reloads, a rejected password, the running time ------------------------------------------
+
+
+async def wait_for(hass, condition, seconds: float = 15.0) -> None:
+    """Let the event loop run until `condition()` holds (instead of sleeping a fixed time)."""
+    async with asyncio.timeout(seconds):
+        while not condition():
+            await asyncio.sleep(0.05)
+            await hass.async_block_till_done()
+
+
+async def test_a_delayed_turn_off_survives_a_reload(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(
+        DOMAIN, "start_delayed_off", {"entity_id": fan_id, "minutes": 5}, blocking=True
+    )
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    attributes = hass.states.get(fan_id).attributes
+    assert attributes["delayed_off_active"] is True  # picked up again from storage
+    assert 1 <= attributes["delayed_off_remaining"] <= 5
+
+
+async def test_a_delayed_turn_off_is_dropped_if_the_fan_was_switched_off_meanwhile(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(
+        DOMAIN, "start_delayed_off", {"entity_id": fan_id, "minutes": 5}, blocking=True
+    )
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    hood.state["Fan"].update({"fanonoff": 0, "fanspeed": 0})  # the remote, while we were away
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+
+    attributes = hass.states.get(fan_id).attributes
+    assert hass.states.get(fan_id).state == STATE_OFF
+    assert attributes["delayed_off_active"] is False
+
+
+async def test_the_running_time_is_kept_over_a_reload_and_counted_again_afterwards(hass, entry, hood):
+    class Clock:
+        t = 1_000_000.0
+
+        def __call__(self):
+            return datetime.fromtimestamp(Clock.t, UTC)
+
+    hours = entity_id(hass, "sensor", "runtime_hours")
+    with patch("custom_components.thermex_api.runtime_manager.utcnow", Clock()):
+        await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+        await settle(hass)
+        Clock.t += 3600.0
+        await hass.config_entries.async_reload(entry.entry_id)  # one hour of running
+        await settle(hass)
+
+        assert float(hass.states.get(hours).state) == 1.0
+        Clock.t += 1800.0  # half an hour more, the fan is still running after the reload
+        await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})  # any message refreshes the sensors
+        await settle(hass)
+        assert float(hass.states.get(hours).state) == 1.5
+
+
+async def test_a_password_the_hood_rejects_asks_for_a_new_one(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    hood.password = "changed in the app"
+    with patch("custom_components.thermex_api.hub.MIN_CONNECTION_LIFETIME_PAUSE", 0):
+        for ws in list(hood.sockets):
+            await ws.close()
+
+        await wait_for(hass, lambda: any(
+            flow["context"]["source"] == "reauth"
+            for flow in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+        ))
+
+    (flow,) = [
+        f for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+        if f["context"]["source"] == "reauth"
+    ]
+    assert hass.states.get(fan_id).state == STATE_UNAVAILABLE
+
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"api_key": "changed in the app"})
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    await wait_for(hass, lambda: hass.states.get(fan_id).state != STATE_UNAVAILABLE)
+    assert entry.data["api_key"] == "changed in the app"

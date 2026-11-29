@@ -1,7 +1,7 @@
 target-version = "py313"
 
 [lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "BLE", "TRY", "RUF", "PLR1711", "FURB"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "BLE", "TRY", "RUF", "PLR1711", "FURB", "ASYNC", "T20"]
 ignore = [
   "BLE001",  # the websocket hub intentionally survives unexpected errors
   "TRY003",
@@ -10,6 +10,8 @@ ignore = [
   "RUF001",
   "RUF002",
   "RUF003",
-  "RUF006",  # fire-and-forget recv task is intentional; revisit separately
   "FURB162",  # unsafe: "Z" handling is needed on older Python versions
 ]
+
+[lint.per-file-ignores]
+"tests/*" = ["RUF006"]  # a test may start a task and let it end with the test
