@@ -9,10 +9,13 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlowResult
-from homeassistant.const import CONF_DEVICE_ID, CONF_HOST, CONF_MAC
+from homeassistant.const import CONF_DEVICE_ID, CONF_HOST, CONF_MAC, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -286,12 +289,32 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return OptionsFlowHandler()
 
 
+def _whole_number(minimum: int, maximum: int, unit: str) -> vol.All:
+    """A number box that shows its unit, kept within the range, stored as a whole number."""
+    return vol.All(
+        NumberSelector(
+            NumberSelectorConfig(
+                min=minimum,
+                max=maximum,
+                step=1,
+                unit_of_measurement=unit,
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+        vol.Coerce(int),
+    )
+
+
 OPTIONS_SCHEMA = vol.Schema({
     vol.Optional("enable_decolight", default=False): bool,
-    vol.Optional("fan_alert_hours", default=DEFAULT_ALERT_HOURS): vol.All(int, vol.Range(min=1, max=1000)),
-    vol.Optional("fan_alert_days", default=DEFAULT_ALERT_DAYS): vol.All(int, vol.Range(min=1, max=365)),
-    vol.Optional("fan_auto_off_delay", default=DEFAULT_DELAYED_OFF_MINUTES): vol.All(
-        int, vol.Range(min=MIN_DELAYED_OFF_MINUTES, max=MAX_DELAYED_OFF_MINUTES)
+    vol.Optional("fan_alert_hours", default=DEFAULT_ALERT_HOURS): _whole_number(
+        1, 1000, UnitOfTime.HOURS
+    ),
+    vol.Optional("fan_alert_days", default=DEFAULT_ALERT_DAYS): _whole_number(
+        1, 365, UnitOfTime.DAYS
+    ),
+    vol.Optional("fan_auto_off_delay", default=DEFAULT_DELAYED_OFF_MINUTES): _whole_number(
+        MIN_DELAYED_OFF_MINUTES, MAX_DELAYED_OFF_MINUTES, UnitOfTime.MINUTES
     ),
 })
 
