@@ -1,11 +1,12 @@
 """Tests for the buttons."""
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.thermex_api.button import (
+    RESET_CONFIRM_SECONDS,
     DelayedTurnOffButton,
     ResetRuntimeButton,
     async_setup_entry,
@@ -32,10 +33,48 @@ class TestResetRuntimeButton:
         assert button.available is True  # only resets stored data
 
     @pytest.mark.asyncio
-    async def test_press_resets_the_counter(self, coordinator):
-        await ResetRuntimeButton(coordinator).async_press()
+    async def test_first_press_only_asks_for_confirmation(self, coordinator):
+        with pytest.raises(ServiceValidationError) as err:
+            await ResetRuntimeButton(coordinator).async_press()
+
+        assert err.value.translation_key == "confirm_reset_runtime"
+        coordinator.async_reset_runtime.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_second_press_resets_the_counter(self, coordinator):
+        button = ResetRuntimeButton(coordinator)
+        with pytest.raises(ServiceValidationError):
+            await button.async_press()
+
+        await button.async_press()
 
         coordinator.async_reset_runtime.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_confirmation_is_used_up_by_the_reset(self, coordinator):
+        button = ResetRuntimeButton(coordinator)
+        with pytest.raises(ServiceValidationError):
+            await button.async_press()
+        await button.async_press()
+
+        with pytest.raises(ServiceValidationError):  # armed again from scratch
+            await button.async_press()
+        coordinator.async_reset_runtime.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_confirmation_expires(self, coordinator):
+        button = ResetRuntimeButton(coordinator)
+        with patch("custom_components.thermex_api.button.time.monotonic", return_value=1000.0):
+            with pytest.raises(ServiceValidationError):
+                await button.async_press()
+        with patch(
+            "custom_components.thermex_api.button.time.monotonic",
+            return_value=1000.0 + RESET_CONFIRM_SECONDS + 1,
+        ):
+            with pytest.raises(ServiceValidationError):
+                await button.async_press()
+
+        coordinator.async_reset_runtime.assert_not_awaited()
 
 
 class TestDelayedTurnOffButton:

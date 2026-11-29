@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "No se encontró la entidad del ventilador Thermex."
+    },
+    "confirm_reset_runtime": {
+      "message": "Pulsa el botón de nuevo en {seconds} segundos para confirmar el restablecimiento del tiempo del filtro."
     }
   },
   "issues": {

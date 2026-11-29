@@ -1,12 +1,15 @@
 # File: custom_components/thermex_api/button.py
 
 import logging
+import time
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import DOMAIN
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
 from .entity import ThermexEntity
@@ -14,6 +17,8 @@ from .entity import ThermexEntity
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 1
+
+RESET_CONFIRM_SECONDS = 10  # window for the second press that confirms a reset
 
 
 async def async_setup_entry(
@@ -37,9 +42,23 @@ class ResetRuntimeButton(ThermexEntity, ButtonEntity):
     def __init__(self, coordinator: ThermexCoordinator):
         super().__init__(coordinator)
         self._attr_unique_id = f"{self._hub.unique_id}_reset_runtime"
+        self._armed_until: float = 0.0
 
     async def async_press(self) -> None:
-        """Handle the button press: reset runtime and filter time."""
+        """Handle the button press.
+
+        Resetting the filter time is easy to do by mistake, so the first press
+        only arms the button; a second press within the window resets.
+        """
+        now = time.monotonic()
+        if now >= self._armed_until:
+            self._armed_until = now + RESET_CONFIRM_SECONDS
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="confirm_reset_runtime",
+                translation_placeholders={"seconds": str(RESET_CONFIRM_SECONDS)},
+            )
+        self._armed_until = 0.0
         await self.coordinator.async_reset_runtime()
 
 

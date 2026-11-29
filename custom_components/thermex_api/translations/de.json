@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "Die Thermex-Lüfterentität wurde nicht gefunden."
+    },
+    "confirm_reset_runtime": {
+      "message": "Drücke die Taste innerhalb von {seconds} Sekunden erneut, um das Zurücksetzen der Filterzeit zu bestätigen."
     }
   },
   "issues": {

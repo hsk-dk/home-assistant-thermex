@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "Thermex-fläktentiteten hittades inte."
+    },
+    "confirm_reset_runtime": {
+      "message": "Tryck på knappen igen inom {seconds} sekunder för att bekräfta nollställning av filtertiden."
     }
   },
   "issues": {
