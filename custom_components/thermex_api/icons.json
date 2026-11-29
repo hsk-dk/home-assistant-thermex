@@ -2,10 +2,13 @@
   "entity": {
     "button": {
       "thermex_button_reset_runtime": {
-        "default": "mdi:refresh"
+        "default": "mdi:air-filter"
       },
       "thermex_button_delayed_turn_off": {
-        "default": "mdi:timer-off"
+        "default": "mdi:timer-play-outline"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "default": "mdi:timer-off-outline"
       }
     },
     "sensor": {

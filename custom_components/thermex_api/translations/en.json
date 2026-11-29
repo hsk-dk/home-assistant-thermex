@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Unable to connect. Check IP and password.",
+      "cannot_connect": "Could not connect. Check the IP address, that the API is enabled in the Thermex app, and that Home Assistant can reach the hood on port 9999.",
       "invalid_auth": "Invalid API password.",
       "host_in_use": "This IP address is already used by another Thermex hood."
     },
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Start delayed turn-off"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Cancel delayed turn-off"
       }
     },
     "fan": {

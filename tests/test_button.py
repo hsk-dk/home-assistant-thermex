@@ -7,6 +7,7 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.thermex_api.button import (
     RESET_CONFIRM_SECONDS,
+    CancelDelayedOffButton,
     DelayedTurnOffButton,
     ResetRuntimeButton,
     async_setup_entry,
@@ -20,7 +21,11 @@ async def test_setup(coordinator, mock_hass, mock_config_entry):
 
     await async_setup_entry(mock_hass, mock_config_entry, add)
 
-    assert {type(e) for e in add.call_args.args[0]} == {ResetRuntimeButton, DelayedTurnOffButton}
+    assert {type(e) for e in add.call_args.args[0]} == {
+        ResetRuntimeButton,
+        DelayedTurnOffButton,
+        CancelDelayedOffButton,
+    }
 
 
 class TestResetRuntimeButton:
@@ -144,3 +149,19 @@ class TestDelayedTurnOffButton:
 
         with pytest.raises(ServiceValidationError):
             await DelayedTurnOffButton(coordinator).async_press()
+
+
+class TestCancelDelayedOffButton:
+    def test_modelling(self, coordinator, mock_hub):
+        mock_hub.available = False
+        button = CancelDelayedOffButton(coordinator)
+
+        assert button.unique_id == "test_thermex_hub_cancel_delayed_off"
+        assert button.device_info == mock_hub.device_info
+        assert button.available is True  # it only cancels the timer kept here
+
+    @pytest.mark.asyncio
+    async def test_press_cancels_the_timer(self, coordinator, delayed_off):
+        await CancelDelayedOffButton(coordinator).async_press()
+
+        delayed_off.async_cancel.assert_awaited_once()

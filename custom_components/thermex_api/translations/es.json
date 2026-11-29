@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "No se puede conectar. Comprueba la IP y la contraseña.",
+      "cannot_connect": "No se puede conectar. Comprueba la IP, que la API esté activada en la app de Thermex y que Home Assistant pueda llegar a la campana por el puerto 9999.",
       "invalid_auth": "Contraseña de la API no válida.",
       "host_in_use": "Esta dirección IP ya la usa otra campana Thermex."
     },
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Iniciar apagado diferido"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Cancelar apagado diferido"
       }
     },
     "fan": {

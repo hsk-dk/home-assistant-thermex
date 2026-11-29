@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Kan ikke koble til. Kontroller IP-adresse og passord.",
+      "cannot_connect": "Kan ikke koble til. Kontroller IP-adressen, at API-et er slått på i Thermex-appen, og at Home Assistant når ventilatoren på port 9999.",
       "invalid_auth": "Ugyldig API-passord.",
       "host_in_use": "Denne IP-adressen brukes allerede av en annen Thermex-hette."
     },
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Start forsinket avslåing"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Avbryt forsinket avslåing"
       }
     },
     "fan": {

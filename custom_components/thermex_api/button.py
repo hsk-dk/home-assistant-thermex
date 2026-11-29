@@ -29,6 +29,7 @@ async def async_setup_entry(
     async_add_entities([
         ResetRuntimeButton(coordinator),
         DelayedTurnOffButton(coordinator),
+        CancelDelayedOffButton(coordinator),
     ])
 
 
@@ -74,3 +75,18 @@ class DelayedTurnOffButton(ThermexEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Handle the button press: start delayed turn-off (errors reach the user)."""
         await self.coordinator.delayed_off.async_start()
+
+
+class CancelDelayedOffButton(ThermexEntity, ButtonEntity):
+    """Button that cancels a pending delayed turn-off, so a dashboard needs no script for it."""
+
+    _attr_translation_key = "thermex_button_cancel_delayed_off"
+    _requires_connection = False  # only the timer kept here is cancelled
+
+    def __init__(self, coordinator: ThermexCoordinator):
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self._hub.unique_id}_cancel_delayed_off"
+
+    async def async_press(self) -> None:
+        """Handle the button press: cancel the timer (nothing happens if none is running)."""
+        await self.coordinator.delayed_off.async_cancel()

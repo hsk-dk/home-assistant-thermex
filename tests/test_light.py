@@ -1,5 +1,5 @@
 """Tests for the light entities."""
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.components.light import ColorMode
@@ -166,6 +166,41 @@ async def test_setup_adds_the_decolight_only_when_enabled(
     mock_config_entry.runtime_data = MagicMock(coordinator=coordinator)
     add = MagicMock()
 
-    await async_setup_entry(mock_hass, mock_config_entry, add)
+    with patch("custom_components.thermex_api.light.er.async_get") as registry:
+        registry.return_value.async_get_entity_id.return_value = None
+        await async_setup_entry(mock_hass, mock_config_entry, add)
 
     assert {type(e) for e in add.call_args.args[0]} == expected
+
+
+@pytest.mark.asyncio
+async def test_a_decolight_that_was_switched_off_is_removed_from_the_registry(
+    coordinator, mock_hass, mock_config_entry
+):
+    from custom_components.thermex_api.light import async_setup_entry
+
+    mock_config_entry.options = {**mock_config_entry.options, "enable_decolight": False}
+    mock_config_entry.runtime_data = MagicMock(coordinator=coordinator)
+
+    with patch("custom_components.thermex_api.light.er.async_get") as registry:
+        registry.return_value.async_get_entity_id.return_value = "light.thermex_hood_decolight"
+        await async_setup_entry(mock_hass, mock_config_entry, MagicMock())
+
+    registry.return_value.async_get_entity_id.assert_called_once_with(
+        "light", "thermex_api", "test_thermex_hub_decolight"
+    )
+    registry.return_value.async_remove.assert_called_once_with("light.thermex_hood_decolight")
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_removed_when_there_never_was_a_decolight(coordinator, mock_hass, mock_config_entry):
+    from custom_components.thermex_api.light import async_setup_entry
+
+    mock_config_entry.options = {**mock_config_entry.options, "enable_decolight": False}
+    mock_config_entry.runtime_data = MagicMock(coordinator=coordinator)
+
+    with patch("custom_components.thermex_api.light.er.async_get") as registry:
+        registry.return_value.async_get_entity_id.return_value = None
+        await async_setup_entry(mock_hass, mock_config_entry, MagicMock())
+
+    registry.return_value.async_remove.assert_not_called()

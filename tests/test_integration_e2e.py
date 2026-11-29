@@ -536,6 +536,34 @@ async def test_the_filter_sensors_count_from_the_reset(hass, entry, hood):
     assert hass.states.get(days).state == "0"
 
 
+async def test_switching_the_decolight_off_removes_its_entity(hass, entry, hood):
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id("light", DOMAIN, f"{DEVICE_ID}_decolight")  # it was added
+
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "enable_decolight": False})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    assert registry.async_get_entity_id("light", DOMAIN, f"{DEVICE_ID}_decolight") is None
+    assert registry.async_get_entity_id("light", DOMAIN, f"{DEVICE_ID}_light")  # the main light stays
+
+
+async def test_the_cancel_button_stops_a_delayed_turn_off(hass, entry, hood):
+    fan = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(DOMAIN, "start_delayed_off", {"entity_id": fan, "minutes": 5}, blocking=True)
+    assert hass.states.get(fan).attributes["delayed_off_active"] is True
+
+    await hass.services.async_call(
+        "button", "press",
+        {"entity_id": entity_id(hass, "button", "cancel_delayed_off")}, blocking=True,
+    )
+
+    assert hass.states.get(fan).attributes["delayed_off_active"] is False
+    assert hass.states.get(fan).state == STATE_ON  # the fan itself keeps running
+
+
 async def test_the_reset_button_needs_two_presses(hass, entry, hood):
     from homeassistant.exceptions import ServiceValidationError
 

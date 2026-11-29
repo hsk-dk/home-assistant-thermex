@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Yhteyttä ei voida muodostaa. Tarkista IP-osoite ja salasana.",
+      "cannot_connect": "Yhteyttä ei voida muodostaa. Tarkista IP-osoite, että API on otettu käyttöön Thermex-sovelluksessa ja että Home Assistant tavoittaa liesikuvun portissa 9999.",
       "invalid_auth": "Virheellinen API-salasana.",
       "host_in_use": "Toinen Thermex-liesituuletin käyttää jo tätä IP-osoitetta."
     },
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Käynnistä viivästetty sammutus"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Peruuta viivästetty sammutus"
       }
     },
     "fan": {

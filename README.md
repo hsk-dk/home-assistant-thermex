@@ -42,6 +42,16 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **Buttons**: 
   - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Home Assistant records the first press as a press of the button, so the button's own timestamp is not proof of a reset; the "Last grease filter time reset" sensor is. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
   - Start delayed turn-off
+  - Cancel delayed turn-off
+
+### How it behaves
+
+- **Fan levels** are the four presets Low, Medium, High and Boost (25 / 50 / 75 / 100 %). There is no "off" preset: turn the fan off. Turning it on without a level uses the level it had last.
+- **Entity IDs** are made from the names when the hood is added, so they follow the language of Home Assistant at that moment (the fan is `fan.thermex_hood`). Look them up under Settings → Devices & Services → Thermex Hood before copying an example from here.
+- **The filter time** starts counting the first time the fan runs after the integration is added (until then the reset date and the days since it are `unknown`). Time is only counted while Home Assistant can reach the hood: when the hood is offline the counting stops, and starts again with the first status after it is back. The running time is also saved when Home Assistant stops, and every ten minutes while the fan runs.
+- **The fan's attributes** (`runtime_hours`, `delayed_off_remaining` and so on) change while the fan runs (the running time moves every 36 seconds), so the fan's state changes regularly. In an automation that triggers on the fan, use `to:` or an `attribute:`, or it fires all the time.
+- **The delayed turn-off** survives a reload or restart of Home Assistant, but only if the fan is still running when Home Assistant is back; one that came due while Home Assistant was down is dropped, and the fan is left as it is. If the hood cannot be reached when the time comes, the turn-off is tried three times, 30 seconds apart.
+- **A delayed turn-off is cancelled** when the fan is turned off by other means (remote, app).
 
 ### Services Available
 - `thermex_api.reset_runtime`: Reset filter runtime counter (also available as button entity)
@@ -79,6 +89,10 @@ All three actions target the Thermex fan entity. `start_delayed_off` returns an 
    - **Grease filter cleaning notice after (days since reset)**: 1-365 days (default: 90)
    - **Delayed turn-off timer (minutes)**: 1-120 minutes (default: 10)
 
+### Network and privacy
+
+The integration talks to the hood directly on your local network, over a WebSocket on port 9999. Nothing goes through a cloud. The connection is not encrypted, so the API password crosses your network in clear text each time it connects: use a password you do not use anywhere else, and give the hood a fixed IP address (a reservation in your router), ideally on a network you trust.
+
 ### Changing the IP address or password
 
 If the hood gets a new IP address (or you change the API password in the Thermex app), use
@@ -105,6 +119,44 @@ the hood; if it is not offered, add the hood manually.
 - Thermex hoods with [Voicelink](https://thermex.eu/advice-and-guidance/all-options/voicelink) technology
 - Minimum software version: **1.30/1.10**
 
+## Examples
+
+Replace the entity IDs with your own (see *How it behaves*).
+
+**Tell me when the filter needs cleaning**
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.thermex_hood_filter_cleaning_needed
+    to: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "The grease filter on the hood needs cleaning."
+```
+
+**Turn the hood off 15 minutes after it was switched on**
+```yaml
+triggers:
+  - trigger: state
+    entity_id: fan.thermex_hood
+    to: "on"
+actions:
+  - action: thermex_api.start_delayed_off
+    target:
+      entity_id: fan.thermex_hood
+    data:
+      minutes: 15
+```
+
+**Reset the filter time when you say you have cleaned it** (an automation or script uses the action, which resets at once; the button asks twice)
+```yaml
+actions:
+  - action: thermex_api.reset_runtime
+    target:
+      entity_id: fan.thermex_hood
+```
+
 ## Troubleshooting
 
 ### Common Issues
@@ -116,7 +168,7 @@ the hood; if it is not offered, add the hood manually.
    - Check that the hood software is at least version 1.30/1.10
 2. **Entities unavailable or connection drops**:
    - Entities become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
-   - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected (v3.4.0-rc2 and later)
+   - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost
    - Set the log level to debug (see below) and check the Home Assistant log for details
 3. **Filter alert not working**:
@@ -124,6 +176,10 @@ the hood; if it is not offered, add the hood manually.
    - Runtime is only counted while the fan runs
    - The alert triggers when EITHER the hours OR the days limit is exceeded
    - Use the reset button or the `thermex_api.reset_runtime` action after you have cleaned the filter
+
+### Removing the integration
+
+Go to Settings → Devices & Services → Thermex Hood → ⋮ → **Delete**. The entities and the device are removed with it; the stored filter time is kept in Home Assistant's `.storage` folder until you delete it by hand, so a hood you add again starts from where it was. Then remove the files from `custom_components/thermex_api` (or uninstall it in the Marketplace or HACS) and restart Home Assistant.
 
 ### Debug Information
 

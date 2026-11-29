@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Verbindung nicht möglich. Bitte IP-Adresse und Passwort prüfen.",
+      "cannot_connect": "Verbindung nicht möglich. Prüfe die IP-Adresse, ob die API in der Thermex-App aktiviert ist und ob Home Assistant die Haube über Port 9999 erreichen kann.",
       "invalid_auth": "Ungültiges API-Passwort.",
       "host_in_use": "Diese IP-Adresse wird bereits von einer anderen Thermex-Haube verwendet."
     },
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Verzögerte Abschaltung starten"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Verzögerte Abschaltung abbrechen"
       }
     },
     "fan": {
