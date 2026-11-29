@@ -9,13 +9,16 @@ from homeassistant.components.light import (
     ATTR_RGB_COLOR,
     LightEntity,
 )
+from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.components.light.const import ColorMode
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util.color import color_hs_to_RGB, color_RGB_to_hs
 
 from .const import (
     DEFAULT_BRIGHTNESS,
+    DOMAIN,
     MAX_BRIGHTNESS,
     MIN_BRIGHTNESS,
 )
@@ -65,6 +68,15 @@ async def async_setup_entry(
     entities: list[LightEntity] = [ThermexLight(coordinator)]
     if entry.options.get("enable_decolight", False):
         entities.append(ThermexDecoLight(coordinator))
+    else:
+        # Switched off in the options: remove the entity that was added earlier, or it
+        # stays behind as "no longer provided by the integration"
+        registry = er.async_get(hass)
+        stale = registry.async_get_entity_id(
+            LIGHT_DOMAIN, DOMAIN, f"{coordinator.hub.unique_id}_decolight"
+        )
+        if stale:
+            registry.async_remove(stale)
     async_add_entities(entities)
 
 

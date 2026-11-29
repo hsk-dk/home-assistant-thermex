@@ -51,7 +51,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Kunne ikke oprette forbindelse. Tjek IP og kodeord.",
+      "cannot_connect": "Kunne ikke oprette forbindelse. Tjek IP-adressen, at API'et er slået til i Thermex-appen, og at Home Assistant kan nå emhætten på port 9999.",
       "invalid_auth": "Ugyldigt API-kodeord.",
       "host_in_use": "Denne IP-adresse bruges allerede af en anden Thermex-emhætte."
     },
@@ -80,7 +80,7 @@
           "fan_alert_days": "Antal dage siden filtertiden sidst blev nulstillet, hvorefter rengøringsadvarslen vises.",
           "fan_auto_off_delay": "Standardforsinkelse i minutter for knappen og handlingen til forsinket slukning."
         },
-        "description": "Filter alarm udløses når ENTEN driftstimer ELLER dage siden nulstilling overskrides."
+        "description": "Filteradvarsel udløses når ENTEN driftstimer ELLER dage siden nulstilling overskrides."
       }
     }
   },
@@ -90,7 +90,7 @@
         "name": "Sidste nulstilling af filtertid"
       },
       "thermex_sensor_runtime_hours": {
-        "name": "Filter driftstimer siden sidste nulstilling"
+        "name": "Driftstimer for fedtfilter siden nulstilling"
       },
       "thermex_sensor_connection_status": {
         "name": "Forbindelsesstatus",
@@ -105,7 +105,7 @@
         "name": "Tidspunkt for forsinket slukning"
       },
       "thermex_sensor_days_since_reset": {
-        "name": "Filter dage siden sidste nulstilling"
+        "name": "Dage for fedtfilter siden nulstilling"
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Timer til rengøring af fedtfilter"
@@ -117,6 +117,9 @@
       },
       "thermex_button_delayed_turn_off": {
         "name": "Start forsinket slukning"
+      },
+      "thermex_button_cancel_delayed_off": {
+        "name": "Annuller forsinket slukning"
       }
     },
     "fan": {
@@ -192,7 +195,7 @@
   "issues": {
     "hood_offline": {
       "title": "Thermex-emhætten er offline",
-      "description": "Thermex-emhætten på {host} har ikke svaret i over en time. Tjek, at emhætten har strøm og er forbundet til dit netværk, at API'et er slået til i Thermex-appen, og at IP-adressen ikke er ændret (brug i så fald Genkonfigurer på integrationen). Beskeden forsvinder af sig selv, når emhætten er forbundet igen."
+      "description": "Thermex-emhætten på {host} har ikke svaret i over en time. Tjek, at emhætten har strøm og er forbundet til dit netværk, at API'et er slået til i Thermex-appen, og at IP-adressen ikke er ændret (brug i så fald Omkonfigurer på integrationen). Beskeden forsvinder af sig selv, når emhætten er forbundet igen."
     }
   }
 }
