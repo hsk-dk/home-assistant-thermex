@@ -1266,6 +1266,75 @@ class TestThermexHubReconnectPause:
         hub._reconnect_now.assert_called_once_with(MIN_CONNECTION_LIFETIME_PAUSE)
 
     @pytest.mark.asyncio
+    async def test_the_pause_doubles_while_the_hood_keeps_closing_up_to_a_limit(self, hub, event_loop):
+        pauses = []
+        for _ in range(7):
+            hub._ws = self._ws()
+            hub._connected_at = event_loop.time()
+            hub._reconnect_now.reset_mock()
+            with patch("custom_components.thermex_api.hub.async_dispatcher_send"):
+                await hub._recv_loop()
+            pauses.append(hub._reconnect_now.call_args.args[0])
+
+        assert pauses == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0, 60.0]
+
+    @pytest.mark.asyncio
+    async def test_a_connection_that_holds_ends_the_backoff(self, hub, event_loop):
+        for _ in range(3):
+            hub._ws = self._ws()
+            hub._connected_at = event_loop.time()
+            with patch("custom_components.thermex_api.hub.async_dispatcher_send"):
+                await hub._recv_loop()
+        assert hub._quick_closes == 3
+
+        hub._ws = self._ws()
+        hub._connected_at = event_loop.time() - 600  # lived for ten minutes
+        hub._reconnect_now.reset_mock()
+        with patch("custom_components.thermex_api.hub.async_dispatcher_send"):
+            await hub._recv_loop()
+
+        hub._reconnect_now.assert_called_once_with(0.0)
+        assert hub._quick_closes == 0
+
+    @pytest.mark.asyncio
+    async def test_a_socket_that_was_replaced_does_not_count(self, hub, event_loop):
+        old = self._ws()
+        newer = MagicMock()
+
+        async def gen():
+            hub._ws = newer  # a reconnect has already replaced this socket
+            return
+            yield  # pragma: no cover
+
+        old.__aiter__ = lambda self: gen().__aiter__()
+        hub._ws = old
+        hub._connected_at = event_loop.time()
+
+        with patch("custom_components.thermex_api.hub.async_dispatcher_send"):
+            await hub._recv_loop()
+
+        assert hub._quick_closes == 0
+        hub._reconnect_now.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_it_is_only_loud_the_first_times(self, hub, event_loop, caplog):
+        import logging
+
+        caplog.set_level(logging.DEBUG, logger="custom_components.thermex_api.hub")
+        for _ in range(6):
+            hub._ws = self._ws()
+            hub._connected_at = event_loop.time()
+            hub._connection_state = "connected"
+            with patch("custom_components.thermex_api.hub.async_dispatcher_send"):
+                await hub._recv_loop()
+
+        warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+        # "lost" twice, then once that it keeps happening, then only debug
+        assert [("lost" in r.getMessage(), "keeps closing" in r.getMessage()) for r in warnings] == [
+            (True, False), (True, False), (False, True),
+        ]
+
+    @pytest.mark.asyncio
     async def test_long_lived_connection_reconnects_at_once(self, hub, event_loop):
         hub._ws = self._ws()
         hub._connected_at = event_loop.time() - 600

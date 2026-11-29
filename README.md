@@ -169,6 +169,7 @@ actions:
 2. **Entities unavailable or connection drops**:
    - Entities become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
    - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected
+   - If the hood keeps closing the connection right after it opens (for instance while the Thermex app or another client holds it), the integration waits longer between attempts (5 seconds, doubling up to 60) and only logs at debug level after the first few; it goes back to normal as soon as a connection holds
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost
    - Set the log level to debug (see below) and check the Home Assistant log for details
 3. **Filter alert not working**:
