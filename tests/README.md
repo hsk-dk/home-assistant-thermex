@@ -10,18 +10,27 @@ tests/
 ├── conftest.py                       # Shared pytest fixtures
 ├── test_actions.py                   # Entity actions (reset_runtime, delayed off)
 ├── test_binary_sensor.py             # Filter cleaning notice
-├── test_button.py                    # Reset and delayed turn-off buttons
+├── test_button.py                    # Reset (with confirmation), start and cancel delayed turn-off
 ├── test_config_flow.py               # Config, reauth, reconfigure and options flows
+├── test_coordinator.py               # Shared state and runtime counting
+├── test_delayed_off.py               # The delayed turn-off timer
 ├── test_diagnostics.py               # Diagnostics download
+├── test_discovery.py                 # DHCP discovery of the hood
 ├── test_entity.py                    # Shared entity base class
 ├── test_fan.py                       # Fan entity
 ├── test_hub.py                       # WebSocket hub, reconnects and watchdog
+├── test_hub_edge_cases.py            # Races, odd replies and failing sockets
 ├── test_init.py                      # Setup, unload and migration
+├── test_integration_e2e.py           # The real integration in Home Assistant against a fake hood
 ├── test_light.py                     # Light and Decolight
 ├── test_light_brightness_conversion.py  # API <-> Home Assistant brightness
 ├── test_modelling.py                 # Entity classes, units and unique ids
+├── test_repairs.py                   # The "hood offline" repair issue
 ├── test_runtime_manager.py           # RuntimeManager (filter runtime)
-└── test_sensor.py                    # Sensors
+├── test_runtime_manager_edge_cases.py  # RuntimeManager: odd stored data
+├── test_sensor.py                    # Sensors
+├── test_state.py                     # Parsing of the hood's status
+└── test_translations.py              # All seven languages are complete
 ```
 
 ## Running Tests

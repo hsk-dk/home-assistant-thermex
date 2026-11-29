@@ -62,7 +62,7 @@ jobs:
 
       - name: Run ruff
         run: |
-          ruff check custom_components/thermex_api
+          ruff check custom_components/thermex_api tests
 
       - name: Run mypy
         run: |

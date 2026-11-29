@@ -12,6 +12,13 @@ from custom_components.thermex_api.const import (
 from custom_components.thermex_api.hub import ThermexAuthError, ThermexHub
 
 
+async def until(predicate, seconds: float = 5.0) -> None:
+    """Wait for a condition instead of sleeping a fixed time (which is flaky when CI is busy)."""
+    async with asyncio.timeout(seconds):
+        while not predicate():  # noqa: ASYNC110 - polling a plain attribute of the object under test
+            await asyncio.sleep(0.01)
+
+
 class TestThermexHub:
     """Test ThermexHub class."""
 
@@ -132,9 +139,10 @@ class TestThermexHub:
             if fut and not fut.done():
                 fut.set_result({"Response": "Status", "Status": 200, "Data": {}})
         
-        asyncio.create_task(complete_future())
+        completer = asyncio.create_task(complete_future())
         
         response = await hub_instance.send_request("status", {})
+        await completer
         
         assert response["Response"] == "Status"
         assert response["Status"] == 200
@@ -364,11 +372,10 @@ class TestThermexHub:
         
         # Mock send_request
         with patch.object(hub_instance, "send_request", new_callable=AsyncMock):
-            # Run watchdog for a short time
-            asyncio.create_task(hub_instance._watchdog_loop())
-            await asyncio.sleep(0.3)
+            watchdog = asyncio.create_task(hub_instance._watchdog_loop())
+            await until(lambda: hub_instance.send_request.call_count >= 1)
             hub_instance._closing = True
-            await asyncio.sleep(0.1)
+            await asyncio.wait_for(watchdog, timeout=5)
             
             # Should have sent at least one heartbeat
             assert hub_instance.send_request.call_count >= 1
@@ -385,11 +392,10 @@ class TestThermexHub:
         
         # Mock ensure_connected
         with patch.object(hub_instance, "_ensure_connected", new_callable=AsyncMock):
-            # Run watchdog briefly
-            asyncio.create_task(hub_instance._watchdog_loop())
-            await asyncio.sleep(0.3)
+            watchdog = asyncio.create_task(hub_instance._watchdog_loop())
+            await until(lambda: hub_instance._ensure_connected.call_count >= 1)
             hub_instance._closing = True
-            await asyncio.sleep(0.1)
+            await asyncio.wait_for(watchdog, timeout=5)
             
             # Should have tried to reconnect
             assert hub_instance._ensure_connected.call_count >= 1
@@ -404,10 +410,10 @@ class TestThermexHub:
         hub_instance._last_activity = asyncio.get_event_loop().time()
         
         with patch.object(hub_instance, "_ensure_connected", new_callable=AsyncMock):
-            asyncio.create_task(hub_instance._watchdog_loop())
-            await asyncio.sleep(0.2)
+            watchdog = asyncio.create_task(hub_instance._watchdog_loop())
+            await until(lambda: hub_instance._ensure_connected.called)
             hub_instance._closing = True
-            await asyncio.sleep(0.1)
+            await asyncio.wait_for(watchdog, timeout=5)
             
             # Should have tried to reconnect
             assert hub_instance._ensure_connected.called
