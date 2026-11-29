@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "Thermex-tuuletinentiteettiä ei löytynyt."
+    },
+    "confirm_reset_runtime": {
+      "message": "Paina painiketta uudelleen {seconds} sekunnin kuluessa vahvistaaksesi suodattimen ajan nollauksen."
     }
   },
   "issues": {

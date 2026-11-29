@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "Thermex-emhætteentiteten blev ikke fundet."
+    },
+    "confirm_reset_runtime": {
+      "message": "Tryk på knappen igen inden for {seconds} sekunder for at bekræfte nulstilling af filtertiden."
     }
   },
   "issues": {

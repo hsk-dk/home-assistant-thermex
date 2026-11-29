@@ -183,6 +183,9 @@
     },
     "fan_entity_not_found": {
       "message": "The Thermex fan entity could not be found."
+    },
+    "confirm_reset_runtime": {
+      "message": "Press the button again within {seconds} seconds to confirm resetting the filter time."
     }
   },
   "issues": {
