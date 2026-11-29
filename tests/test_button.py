@@ -38,6 +38,8 @@ class TestResetRuntimeButton:
             await ResetRuntimeButton(coordinator).async_press()
 
         assert err.value.translation_key == "confirm_reset_runtime"
+        assert err.value.translation_domain == "thermex_api"
+        assert err.value.translation_placeholders == {"seconds": str(RESET_CONFIRM_SECONDS)}
         coordinator.async_reset_runtime.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -59,6 +61,46 @@ class TestResetRuntimeButton:
 
         with pytest.raises(ServiceValidationError):  # armed again from scratch
             await button.async_press()
+        coordinator.async_reset_runtime.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("later", "resets"),
+        [
+            (0.0, True),  # straight away
+            (RESET_CONFIRM_SECONDS - 0.1, True),  # last moment of the window
+            (RESET_CONFIRM_SECONDS, False),  # the window has closed: asks again
+            (RESET_CONFIRM_SECONDS + 60, False),
+        ],
+    )
+    async def test_the_confirmation_window(self, coordinator, later, resets):
+        button = ResetRuntimeButton(coordinator)
+        clock = "custom_components.thermex_api.button.time.monotonic"
+        with patch(clock, return_value=1000.0), pytest.raises(ServiceValidationError):
+            await button.async_press()
+
+        with patch(clock, return_value=1000.0 + later):
+            if resets:
+                await button.async_press()
+            else:
+                with pytest.raises(ServiceValidationError):
+                    await button.async_press()
+
+        assert coordinator.async_reset_runtime.await_count == (1 if resets else 0)
+
+    @pytest.mark.asyncio
+    async def test_a_late_press_arms_a_new_window(self, coordinator):
+        """Asking again after the window closed starts a fresh window, not a reset."""
+        button = ResetRuntimeButton(coordinator)
+        clock = "custom_components.thermex_api.button.time.monotonic"
+        with patch(clock, return_value=1000.0), pytest.raises(ServiceValidationError):
+            await button.async_press()
+        with patch(clock, return_value=2000.0), pytest.raises(ServiceValidationError):
+            await button.async_press()
+
+        with patch(clock, return_value=2005.0):
+            await button.async_press()
+
         coordinator.async_reset_runtime.assert_awaited_once()
 
     @pytest.mark.asyncio
