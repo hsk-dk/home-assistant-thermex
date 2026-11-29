@@ -56,6 +56,7 @@
       "host_in_use": "Esta dirección IP ya la usa otra campana Thermex."
     },
     "abort": {
+      "invalid_discovery": "El dispositivo anunció una dirección que no puede ser una campana Thermex.",
       "already_configured": "Esta campana Thermex ya está configurada.",
       "reauth_successful": "La reautenticación se realizó correctamente.",
       "reconfigure_successful": "La reconfiguración se realizó correctamente.",

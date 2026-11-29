@@ -122,6 +122,20 @@ async def test_pending_timer_is_resumed_after_a_reload(manager, runtime, timers)
 
 
 @pytest.mark.asyncio
+async def test_pending_timer_is_dropped_if_the_fan_was_switched_off_meanwhile(
+    manager, runtime, running, timers
+):
+    runtime.set_delayed_off(dt_util.now() + timedelta(minutes=5))
+    running["fan"] = False
+
+    manager.restore()
+
+    assert not manager.active
+    assert runtime.get_delayed_off() is None
+    assert timers == []
+
+
+@pytest.mark.asyncio
 async def test_timer_that_came_due_while_down_is_dropped(manager, runtime, timers):
     runtime.set_delayed_off(dt_util.now() - timedelta(minutes=5))
 
@@ -171,6 +185,47 @@ async def test_a_failed_turn_off_is_logged_not_raised(manager, mock_hub, timers,
     await manager._due(dt_util.now())
 
     assert "Delayed turn-off failed" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_failed_turn_off_is_tried_again_and_the_timer_is_kept(manager, mock_hub, runtime, timers):
+    mock_hub.send_update = AsyncMock(side_effect=HomeAssistantError("reconnecting"))
+    await manager.async_start()
+    timers.clear()
+
+    await manager._due(dt_util.now())
+
+    assert manager.active
+    assert runtime.get_delayed_off() is not None  # still saved
+    assert [t[0] for t in timers] == [30]
+    assert timers[0][1] == manager._due  # the same action runs again
+
+
+@pytest.mark.asyncio
+async def test_the_turn_off_gives_up_after_the_last_attempt(manager, mock_hub, runtime, timers, caplog):
+    mock_hub.send_update = AsyncMock(side_effect=HomeAssistantError("offline"))
+    await manager.async_start()
+
+    for _ in range(3):
+        await manager._due(dt_util.now())
+
+    assert mock_hub.send_update.await_count == 3
+    assert not manager.active
+    assert runtime.get_delayed_off() is None
+    assert "Delayed turn-off failed: offline" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_turn_off_that_fails_while_unloading_stays_saved(manager, mock_hub, runtime, timers):
+    mock_hub.send_update = AsyncMock(side_effect=HomeAssistantError("Hub is closing"))
+    await manager.async_start()
+    manager.shutdown()
+    timers.clear()
+
+    await manager._due(dt_util.now())
+
+    assert runtime.get_delayed_off() is not None  # resumed after the reload
+    assert timers == []
 
 
 @pytest.mark.asyncio

@@ -191,6 +191,15 @@ class TestMigration:
         assert kwargs["data"]["host"] == "192.168.1.100"
 
     @pytest.mark.asyncio
+    async def test_an_entry_from_a_newer_version_is_not_loaded(self, mock_hass, mock_config_entry):
+        from custom_components.thermex_api import async_migrate_entry
+
+        mock_config_entry.version = 3
+
+        assert await async_migrate_entry(mock_hass, mock_config_entry) is False
+        mock_hass.config_entries.async_update_entry.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_v2_entry_is_left_alone(self, mock_hass, mock_config_entry):
         from custom_components.thermex_api import async_migrate_entry
 
@@ -259,10 +268,32 @@ class TestRuntimeCheckpoint:
 
         track.assert_called_once()
         assert track.call_args.args[2] == timedelta(seconds=600)
-        mock_config_entry.async_on_unload.assert_called_once_with(track.return_value)
+        mock_config_entry.async_on_unload.assert_any_call(track.return_value)
 
         callback = track.call_args.args[1]
         await callback(None)
+        mock_runtime_manager.checkpoint.assert_called_once()
+        mock_runtime_manager.save.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_the_open_session_is_saved_when_home_assistant_stops(
+        self, mock_hass, mock_config_entry, mock_hub, mock_runtime_manager, mock_integration
+    ):
+        """Home Assistant does not unload entries when it stops: nothing else would save it."""
+        from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+
+        mock_hass.config_entries.async_forward_entry_setups = AsyncMock()
+        mock_runtime_manager.save = AsyncMock()
+
+        with patch('custom_components.thermex_api.async_get_integration', return_value=mock_integration),              patch('custom_components.thermex_api.ThermexHub', return_value=mock_hub),              patch('custom_components.thermex_api.RuntimeManager', return_value=mock_runtime_manager),              patch('custom_components.thermex_api.Store'):
+            await async_setup_entry(mock_hass, mock_config_entry)
+
+        listen = mock_hass.bus.async_listen_once
+        listen.assert_called_once()
+        assert listen.call_args.args[0] == EVENT_HOMEASSISTANT_STOP
+        mock_config_entry.async_on_unload.assert_any_call(listen.return_value)
+
+        await listen.call_args.args[1](MagicMock())
         mock_runtime_manager.checkpoint.assert_called_once()
         mock_runtime_manager.save.assert_awaited_once()
 

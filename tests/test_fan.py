@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.thermex_api.fan import ThermexFan
 from custom_components.thermex_api.state import FanState, ThermexState
@@ -113,15 +114,26 @@ class TestCommands:
         assert ThermexFan(coordinator)._last_active_preset == "boost"
 
     @pytest.mark.asyncio
-    async def test_turn_off_cancels_the_delayed_turn_off_first(self, fan, mock_hub, delayed_off):
+    async def test_turn_off_cancels_the_delayed_turn_off_once_the_hood_has_accepted_it(
+        self, fan, mock_hub, delayed_off
+    ):
         order = []
         delayed_off.async_cancel.side_effect = lambda: order.append("cancel")
         mock_hub.send_update.side_effect = lambda body: order.append("update")
 
         await fan.async_turn_off()
 
-        assert order == ["cancel", "update"]
+        assert order == ["update", "cancel"]
         assert mock_hub.send_update.call_args.args[0] == {"Fan": {"fanonoff": 0, "fanspeed": 0}}
+
+    @pytest.mark.asyncio
+    async def test_a_failed_turn_off_keeps_the_delayed_turn_off(self, fan, mock_hub, delayed_off):
+        mock_hub.send_update.side_effect = HomeAssistantError("offline")
+
+        with pytest.raises(HomeAssistantError):
+            await fan.async_turn_off()
+
+        delayed_off.async_cancel.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_state_is_not_assumed_after_a_command(self, fan, mock_hub):
@@ -189,6 +201,12 @@ class TestAttributes:
         runtime_manager.get_runtime_hours.return_value = 100
 
         assert fan.extra_state_attributes["alert"] is True
+
+    def test_alert_when_the_filter_is_too_old_even_with_few_hours(self, fan, runtime_manager):
+        runtime_manager.get_runtime_hours.return_value = 1
+        runtime_manager.get_days_since_reset.return_value = 91
+
+        assert fan.extra_state_attributes["alert"] is True  # as the binary sensor says
 
     def test_delayed_off_attributes(self, fan, delayed_off):
         delayed_off.active = True

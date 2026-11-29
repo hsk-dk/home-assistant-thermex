@@ -56,6 +56,7 @@
       "host_in_use": "Toinen Thermex-liesituuletin käyttää jo tätä IP-osoitetta."
     },
     "abort": {
+      "invalid_discovery": "Laite ilmoitti osoitteen, joka ei voi kuulua Thermex-liesikuvulle.",
       "already_configured": "Tämä Thermex-liesituuletin on jo määritetty.",
       "reauth_successful": "Uudelleentodennus onnistui.",
       "reconfigure_successful": "Uudelleenmääritys onnistui.",

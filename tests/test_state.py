@@ -66,3 +66,12 @@ def test_fan_runs_only_when_switch_and_speed_agree():
     assert FanState(on=True, speed=2).running is True
     assert FanState(on=False, speed=2).running is False
     assert FanState(on=True, speed=0).running is False
+
+
+def test_a_number_that_is_infinite_is_ignored_like_other_malformed_values():
+    state = ThermexState()
+
+    # json.loads accepts Infinity; int() of it raises OverflowError
+    merged = merge_status(state, {"Fan": {"fanonoff": 1, "fanspeed": float("inf")}})
+
+    assert merged == state

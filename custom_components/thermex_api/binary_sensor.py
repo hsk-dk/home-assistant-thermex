@@ -12,14 +12,10 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import (
-    DEFAULT_ALERT_DAYS,
-    DEFAULT_ALERT_HOURS,
-    MINIMUM_RUNTIME_FOR_NO_RESET_ALERT,
-)
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
 from .entity import ThermexEntity
+from .runtime_manager import evaluate_filter_alert
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +35,8 @@ class ThermexFilterAlert(ThermexEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_translation_key = "thermex_binary_sensor_threshold_alert"
     _requires_connection = False  # computed from locally stored runtime
+    # These change while the fan runs: keep them in the state but out of the recorder
+    _unrecorded_attributes = frozenset({"runtime_hours", "days_since_reset"})
 
     def __init__(self, coordinator: ThermexCoordinator):
         super().__init__(coordinator)
@@ -47,28 +45,7 @@ class ThermexFilterAlert(ThermexEntity, BinarySensorEntity):
 
     def _evaluate(self) -> dict[str, Any]:
         """Compare the runtime and the age of the filter with the thresholds."""
-        options = self.coordinator.config_entry.options
-        runtime_hours = self._runtime_manager.get_runtime_hours()
-        days_since_reset = self._runtime_manager.get_days_since_reset()
-        hours_threshold = options.get("fan_alert_hours", DEFAULT_ALERT_HOURS)
-        days_threshold = options.get("fan_alert_days", DEFAULT_ALERT_DAYS)
-
-        if days_since_reset is not None:
-            days_exceeded = days_since_reset >= days_threshold
-        else:
-            # No reset date recorded: only alert after some real use, so a new
-            # installation without any usage does not raise a false alarm
-            days_exceeded = runtime_hours > MINIMUM_RUNTIME_FOR_NO_RESET_ALERT
-
-        return {
-            "runtime_hours": runtime_hours,
-            "days_since_reset": days_since_reset,
-            "hours_threshold": hours_threshold,
-            "days_threshold": days_threshold,
-            "hours_exceeded": runtime_hours >= hours_threshold,
-            "days_exceeded": days_exceeded,
-            "last_reset": self._runtime_manager.get_last_reset(),
-        }
+        return evaluate_filter_alert(self._runtime_manager, self.coordinator.config_entry.options)
 
     @property
     def is_on(self) -> bool:

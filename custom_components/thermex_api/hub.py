@@ -2,7 +2,7 @@ import asyncio
 import collections
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import aiohttp
@@ -19,6 +19,7 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_RECONNECT_DELAY,
     DOMAIN,
+    MAX_ERROR_TEXT,
     MAX_MISSED_HEARTBEATS,
     MAX_RECONNECT_ATTEMPTS,
     MIN_CONNECTION_LIFETIME,
@@ -237,50 +238,86 @@ class ThermexHub:
             except asyncio.CancelledError:
                 pass
 
-    async def _connect(self) -> None:
-        # Initialize activity timer and reset startup flag
-        self._last_activity = asyncio.get_event_loop().time()
-        await self._cancel_recv_task()
-        
+    async def _open_authenticated(self) -> ClientWebSocketResponse:
+        """Open a socket and log in on it; nobody else sees the socket before that.
+
+        Requests from other tasks are only sent once `self._ws` is set, so they can
+        never end up on a socket that has not authenticated yet (whose next message
+        would be taken for the answer to the login).
+        """
         try:
             self._session = async_get_clientsession(self._hass)
             url = f"ws://{self._host}:{DEFAULT_PORT}{WEBSOCKET_PATH}"
             _LOGGER.debug("Connecting to Thermex at %s", url)
             # A hood that only half answers must not block setup or the config flow
             async with asyncio.timeout(WEBSOCKET_REQUEST_TIMEOUT):
-                self._ws = await self._session.ws_connect(url)
+                ws = await self._session.ws_connect(url)
         except Exception as err:
             self.last_error = str(err) or type(err).__name__
             self._set_connection_state("error")
             raise
 
-        # Authenticate
+        try:
+            await self._authenticate(ws)
+        except BaseException:
+            try:
+                await ws.close()
+            except Exception as err:
+                _LOGGER.debug("Error closing WebSocket: %s", err)
+            raise
+        return ws
+
+    async def _authenticate(self, ws: ClientWebSocketResponse) -> None:
+        """Send the API password and check the hood's answer."""
         auth_payload = {"Request": "Authenticate", "Data": {"Code": self._api_key}}
         try:
             async with asyncio.timeout(WEBSOCKET_REQUEST_TIMEOUT):
-                await self._ws.send_json(auth_payload)
-                msg = await self._ws.receive()
+                await ws.send_json(auth_payload)
+                msg = await ws.receive()
         except Exception as err:
             reason = str(err) or type(err).__name__
             self._set_connection_state("error")
             self.last_error = f"Authentication send/receive failed: {reason}"
             raise ConnectionError(f"Authentication send/receive failed: {reason}") from err
-            
+
         if msg.type != WSMsgType.TEXT:
             self._set_connection_state("error")
             self.last_error = "Authentication failed: no text response"
             raise ConnectionError("Authentication failed: no text response")
-        data = json.loads(msg.data)
+        try:
+            data = json.loads(msg.data)
+        except ValueError as err:
+            self._set_connection_state("error")
+            self.last_error = "Authentication failed: the answer was not JSON"
+            raise ConnectionError("Authentication failed: the answer was not JSON") from err
+        if not isinstance(data, dict):
+            self._set_connection_state("error")
+            self.last_error = "Authentication failed: unexpected answer"
+            raise ConnectionError("Authentication failed: unexpected answer")
         if data.get("Response") != "Authenticate" or data.get("Status") != 200:
             _LOGGER.debug("Authentication rejected: %s", data)
             self._set_connection_state("error")
-            self.last_error = f"Authentication failed: {data}"
+            # Cut what the hood sent: it ends up in the diagnostics and in errors
+            shown = str(data)[:MAX_ERROR_TEXT]
+            self.last_error = f"Authentication failed: {shown}"
             # Only 401 (unauthorized) means the password is wrong; 400/500 are
             # protocol or device errors and must not start a reauth prompt.
             if data.get("Response") == "Authenticate" and data.get("Status") == 401:
-                raise ThermexAuthError(f"Authentication failed: {data}")
-            raise ConnectionError(f"Authentication failed: {data}")
+                raise ThermexAuthError(f"Authentication failed: {shown}")
+            raise ConnectionError(f"Authentication failed: {shown}")
         _LOGGER.debug("Authenticated successfully with Thermex (status=200)")
+
+    async def _connect(self) -> None:
+        # Initialize activity timer and reset startup flag
+        self._last_activity = asyncio.get_event_loop().time()
+        await self._cancel_recv_task()
+
+        ws = await self._open_authenticated()
+        if self._closing:
+            # The hub was closed while we were connecting: leave nothing behind
+            await ws.close()
+            raise ConnectionError("Hub is closing")
+        self._ws = ws
         self._connected_at = asyncio.get_event_loop().time()
         self._set_connection_state("connected")
 
@@ -333,6 +370,8 @@ class ThermexHub:
                 if msg.type == WSMsgType.TEXT:
                     try:
                         payload = json.loads(msg.data)
+                        if not isinstance(payload, dict):
+                            continue
 
                         if "Response" in payload:
                             key = payload["Response"].lower()
@@ -343,17 +382,19 @@ class ThermexHub:
                             if payload["Response"] == "Status":
                                 self.last_status = payload
                                 data = payload.get("Data", {}) or {}
-                                _LOGGER.debug("Status update dispatch: %s", data)
-                                async_dispatcher_send(self._hass, self.signal, data)
+                                if isinstance(data, Mapping):
+                                    _LOGGER.debug("Status update dispatch: %s", data)
+                                    async_dispatcher_send(self._hass, self.signal, data)
 
                         elif "Notify" in payload:
                             ntf = payload["Notify"]
                             data = payload.get("Data", {}) or {}
-                            _LOGGER.debug("Received Notify '%s': %s", ntf, data)
-                            async_dispatcher_send(self._hass, self.signal, data)
+                            if isinstance(data, Mapping):
+                                _LOGGER.debug("Received Notify '%s': %s", ntf, data)
+                                async_dispatcher_send(self._hass, self.signal, data)
 
                     except Exception as err:
-                        self.last_error = f"Error parsing message: {err}"
+                        self.last_error = f"Error parsing message: {str(err)[:MAX_ERROR_TEXT]}"
 
                 elif msg.type == WSMsgType.ERROR:
                     self.last_error = f"WebSocket error: {msg.data}"

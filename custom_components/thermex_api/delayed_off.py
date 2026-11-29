@@ -14,6 +14,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DEFAULT_DELAYED_OFF_MINUTES,
+    DELAYED_OFF_RETRIES,
+    DELAYED_OFF_RETRY_SECONDS,
     DELAYED_TURNOFF_COUNTDOWN_INTERVAL,
     DOMAIN,
     MAX_DELAYED_OFF_MINUTES,
@@ -54,6 +56,8 @@ class DelayedOffManager:
         self.active = False
         self.remaining = 0  # whole minutes left
         self.scheduled_time: datetime | None = None
+        self._attempt = 0  # sending attempts made for the current turn-off
+        self._shut_down = False
 
     @property
     def delay_minutes(self) -> int:
@@ -126,11 +130,16 @@ class DelayedOffManager:
 
     @callback
     def restore(self) -> None:
-        """Resume a timer that was pending before a reload or restart."""
+        """Resume a timer that was pending before a reload or restart.
+
+        A timer is only resumed while the fan is still running: if it was switched off
+        in the meantime (e.g. with the remote), turning it off later would surprise
+        whoever switched it on again.
+        """
         due = self._runtime_manager.get_delayed_off()
         if due is None:
             return
-        if due > dt_util.now():
+        if due > dt_util.now() and self._fan_running():
             self._arm(due)
         else:
             self._runtime_manager.set_delayed_off(None)
@@ -139,12 +148,14 @@ class DelayedOffManager:
     @callback
     def shutdown(self) -> None:
         """Stop the timers; a pending turn-off stays saved for the next load."""
+        self._shut_down = True
         self._cancel_timers()
 
     @callback
     def _arm(self, scheduled: datetime) -> None:
         """Schedule the turn-off (and the minute countdown) for the given time."""
         seconds = max(0.0, (scheduled - dt_util.now()).total_seconds())
+        self._attempt = 0
         self.active = True
         self.remaining = max(1, math.ceil(seconds / 60))
         self.scheduled_time = scheduled
@@ -180,8 +191,23 @@ class DelayedOffManager:
         """The delay has passed: turn the fan off."""
         _LOGGER.info("Executing delayed turn-off")
         self._off_handle = None
-        await self.async_cancel()
+        self._attempt += 1
         try:
             await self._hub.send_update({"Fan": {"fanonoff": 0, "fanspeed": 0}})
         except HomeAssistantError as err:
+            if self._shut_down:
+                return  # still saved: the timer resumes after the reload
+            if self._attempt < DELAYED_OFF_RETRIES:
+                # The hood may just be reconnecting: keep the timer and try again
+                _LOGGER.warning(
+                    "Delayed turn-off failed (%s), trying again in %d seconds",
+                    err,
+                    DELAYED_OFF_RETRY_SECONDS,
+                )
+                self._off_handle = async_call_later(
+                    self._hass, DELAYED_OFF_RETRY_SECONDS, self._due
+                )
+                return
             _LOGGER.error("Delayed turn-off failed: %s", err)
+        self._attempt = 0
+        await self.async_cancel()

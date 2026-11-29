@@ -303,6 +303,38 @@ class TestRuntimeCheckpoint:
         assert manager.get_runtime_hours() == 1.5
         assert not manager.is_running()
 
+    def test_marking_the_reset_keeps_the_hours_and_the_open_session(self, manager, clock):
+        manager.start()
+        clock.t += 3600.0
+        manager.checkpoint()
+
+        manager.mark_reset()
+
+        assert manager.get_last_reset() is not None
+        assert manager.get_runtime_hours() == 1.0
+        assert manager.is_running()
+
+    def test_a_clock_set_back_never_takes_time_off(self, manager, clock):
+        manager.start()
+        clock.t -= 7200.0  # e.g. NTP corrected a clock that was ahead
+
+        assert manager.get_runtime_hours() == 0.0
+        manager.checkpoint()
+        assert manager.get_runtime_hours() == 0.0
+        clock.t -= 3600.0
+        manager.stop()
+        assert manager.get_runtime_hours() == 0.0
+
+    @pytest.mark.asyncio
+    async def test_save_hands_over_a_copy(self, manager):
+        manager.start()
+
+        await manager.save()
+
+        saved = manager._store.async_save.call_args.args[0]
+        assert saved == manager._data
+        assert saved is not manager._data
+
     def test_checkpoint_without_a_session_does_nothing(self, manager, clock):
         manager.checkpoint()
 

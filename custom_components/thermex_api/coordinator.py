@@ -52,6 +52,9 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
         )
         self._fan_session_open = False
         entry.async_on_unload(async_dispatcher_connect(hass, hub.signal, self._handle_status))
+        entry.async_on_unload(
+            async_dispatcher_connect(hass, hub.availability_signal, self._handle_availability)
+        )
         entry.async_on_unload(self.delayed_off.shutdown)
 
     @property
@@ -81,6 +84,20 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
         self.async_set_updated_data(state)
 
     @callback
+    def _handle_availability(self) -> None:
+        """The connection changed: never count the time a lost hood was out of reach.
+
+        A hood that lost power sends no "off" when it is back, so an open session
+        would otherwise add the whole downtime to the filter time. The first status
+        after the connection is back opens a new session if the fan is running.
+        """
+        if self.hub.available or not self._fan_session_open:
+            return
+        self.runtime_manager.stop()
+        self._fan_session_open = False
+        self.hass.async_create_task(self.runtime_manager.save())
+
+    @callback
     def _track_runtime(self, fan: FanState | None) -> None:
         """Count the fan's running time and remember the level in use."""
         if fan is None:
@@ -99,8 +116,9 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
         self._fan_session_open = fan.running
 
         if fan.running and runtime.get_last_reset() is None:
-            runtime.reset()
-            runtime.start()
+            # First use: the filter counts from now, without throwing away hours
+            # that are already stored
+            runtime.mark_reset()
             changed = True
 
         preset = PRESET_BY_SPEED.get(fan.speed)

@@ -10,7 +10,18 @@ from homeassistant.core import HomeAssistant
 
 from .data import ThermexConfigEntry
 
-TO_REDACT = {"host", "api_key", "unique_id"}
+TO_REDACT = {"host", "api_key", "unique_id", "mac", "device_id"}
+
+
+def _scrub(value: Any, host: str) -> Any:
+    """Remove the hood's address from texts (errors and messages mention it)."""
+    if isinstance(value, str):
+        return value.replace(host, "**REDACTED**") if host else value
+    if isinstance(value, dict):
+        return {key: _scrub(item, host) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scrub(item, host) for item in value]
+    return value
 
 
 async def async_get_config_entry_diagnostics(
@@ -30,4 +41,4 @@ async def async_get_config_entry_diagnostics(
             "days_since_reset": runtime_manager.get_days_since_reset(),
         },
     }
-    return async_redact_data(diagnostics, TO_REDACT)
+    return async_redact_data(_scrub(diagnostics, entry.data.get("host", "")), TO_REDACT)
