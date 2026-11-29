@@ -536,6 +536,38 @@ async def test_the_filter_sensors_count_from_the_reset(hass, entry, hood):
     assert hass.states.get(days).state == "0"
 
 
+async def test_the_reset_button_needs_two_presses(hass, entry, hood):
+    from homeassistant.exceptions import ServiceValidationError
+
+    button = entity_id(hass, "button", "reset_runtime")
+    days = entity_id(hass, "sensor", "days_since_reset")
+    assert hass.states.get(days).state == "unknown"
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    await settle(hass)
+
+    assert err.value.translation_key == "confirm_reset_runtime"
+    assert "10" in str(err.value)  # the message names the time to confirm in
+    assert hass.states.get(days).state == "unknown"  # nothing was reset
+
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    await settle(hass)
+
+    assert hass.states.get(days).state == "0"  # the second press reset
+
+
+async def test_the_reset_action_resets_at_once_for_automations(hass, entry, hood):
+    days = entity_id(hass, "sensor", "days_since_reset")
+
+    await hass.services.async_call(
+        DOMAIN, "reset_runtime", {"entity_id": entity_id(hass, "fan", "fan")}, blocking=True
+    )
+    await settle(hass)
+
+    assert hass.states.get(days).state == "0"
+
+
 async def test_the_sensors_use_the_alert_hours_from_the_options(hass, entry, hood):
     # the options flow reloads the entry when they change; do the same here
     hass.config_entries.async_update_entry(entry, options={**entry.options, "fan_alert_hours": 12})

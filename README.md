@@ -40,7 +40,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
   - Delayed turn-off timer status
 - **Binary Sensor**: Filter cleaning alert (hours and days thresholds)
 - **Buttons**: 
-  - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
+  - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Home Assistant records the first press as a press of the button, so the button's own timestamp is not proof of a reset; the "Last grease filter time reset" sensor is. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
   - Start delayed turn-off
 
 ### Services Available
