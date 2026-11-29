@@ -431,3 +431,94 @@ async def test_an_update_carries_its_data_but_a_status_request_does_not(sending)
     await hub._send_request("status", {})
 
     assert sent == [{"Request": "Update", "Data": {"Light": {"lightonoff": 1}}}, {"Request": "Status"}]
+
+
+# --- login, hostile or odd answers ----------------------------------------------------------------
+
+
+def login_ws(answer):
+    ws = open_ws()
+    ws.receive = AsyncMock(return_value=MagicMock(type=WSMsgType.TEXT, data=answer))
+    return ws
+
+
+def session_giving(ws):
+    session = MagicMock()
+    session.ws_connect = AsyncMock(return_value=ws)
+    return patch(f"{HUB}.async_get_clientsession", return_value=session)
+
+
+async def test_nobody_can_send_on_a_socket_that_has_not_logged_in_yet(hub):
+    seen = {}
+    ws = login_ws(json.dumps({"Response": "Authenticate", "Status": 200}))
+
+    async def receive():
+        seen["ws_during_login"] = hub._ws  # other tasks look here to send
+        return MagicMock(type=WSMsgType.TEXT, data=json.dumps({"Response": "Authenticate", "Status": 200}))
+
+    ws.receive = receive
+
+    with session_giving(ws), patch.object(hub, "send_request", AsyncMock(return_value={"Status": 200, "Data": {}})), \
+            patch.object(hub, "_request_initial_status", AsyncMock()), \
+            patch.object(hub, "_recv_loop", AsyncMock()), patch.object(hub, "_watchdog_loop", AsyncMock()):
+        await hub.connect()
+
+    assert seen["ws_during_login"] is None
+    assert hub._ws is ws
+
+
+@pytest.mark.parametrize("answer", ["not json at all", "[1, 2]", '"text"', "42"])
+async def test_a_login_answer_that_is_not_an_object_is_a_connection_error(hub, answer):
+    ws = login_ws(answer)
+
+    with session_giving(ws), pytest.raises(ConnectionError):
+        await hub.connect()
+
+    assert hub._ws is None
+    ws.close.assert_awaited()  # the unauthenticated socket is not left open
+    assert hub.last_error.startswith("Authentication failed")
+
+
+async def test_what_the_hood_sent_is_cut_in_the_error(hub):
+    huge = json.dumps({"Response": "Authenticate", "Status": 500, "Data": "x" * 100_000})
+    ws = login_ws(huge)
+
+    with session_giving(ws), pytest.raises(ConnectionError) as err:
+        await hub.connect()
+
+    assert len(hub.last_error) < 300
+    assert len(str(err.value)) < 300
+
+
+async def test_a_hub_closed_while_connecting_leaves_no_socket(hub):
+    ws = login_ws(json.dumps({"Response": "Authenticate", "Status": 200}))
+
+    async def closing_receive():
+        hub._closing = True  # close() ran while the login was in flight
+        return MagicMock(type=WSMsgType.TEXT, data=json.dumps({"Response": "Authenticate", "Status": 200}))
+
+    ws.receive = closing_receive
+
+    with session_giving(ws), pytest.raises(ConnectionError, match="closing"):
+        await hub.connect()
+
+    assert hub._ws is None
+    ws.close.assert_awaited()
+    assert hub._recv_task is None
+
+
+@pytest.mark.parametrize("data", [[1, 2], "text", 7])
+async def test_status_data_that_is_not_a_mapping_is_not_dispatched(hub, data):
+    msgs = [
+        MagicMock(type=WSMsgType.TEXT, data=json.dumps({"Response": "Status", "Data": data})),
+        MagicMock(type=WSMsgType.TEXT, data=json.dumps({"Notify": "fan", "Data": data})),
+        MagicMock(type=WSMsgType.TEXT, data=json.dumps([1, 2])),
+        MagicMock(type=WSMsgType.TEXT, data=json.dumps({"Notify": "x", "Data": {"a": 1}})),
+    ]
+    hub._ws = stream(*msgs)
+
+    with patch(f"{HUB}.async_dispatcher_send") as send:
+        await hub._recv_loop()
+
+    dispatched = [c.args[2] for c in send.call_args_list if len(c.args) == 3]
+    assert dispatched == [{"a": 1}]

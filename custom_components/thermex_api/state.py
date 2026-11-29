@@ -95,6 +95,6 @@ def merge_status(state: ThermexState, data: Mapping[str, Any]) -> ThermexState:
                 updates["light"] = _parse_light(section)
             elif name == "decolight":
                 updates["decolight"] = _parse_decolight(section)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
     return replace(state, **updates) if updates else state

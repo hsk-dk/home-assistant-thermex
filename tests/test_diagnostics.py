@@ -44,6 +44,28 @@ async def test_diagnostics(mock_hass, mock_hub, mock_config_entry, runtime_manag
 
 
 @pytest.mark.asyncio
+async def test_the_hoods_address_is_removed_from_texts(
+    mock_hass, mock_hub, mock_config_entry, runtime_manager, coordinator
+):
+    mock_hub.diagnostics.return_value = {
+        "host": "192.168.1.100",
+        "last_error": "Cannot connect to host 192.168.1.100:9999 ssl:default",
+        "recent_messages": ["from 192.168.1.100", {"inner": "at 192.168.1.100"}],
+        "mac": "44:17:93:aa:bb:cc",
+    }
+    coordinator.data = None
+    mock_config_entry.runtime_data = MagicMock(
+        hub=mock_hub, runtime_manager=runtime_manager, coordinator=coordinator
+    )
+
+    result = await async_get_config_entry_diagnostics(mock_hass, mock_config_entry)
+
+    assert "192.168.1.100" not in str(result)
+    assert "44:17:93" not in str(result)
+    assert result["last_error"] == "Cannot connect to host **REDACTED**:9999 ssl:default"
+
+
+@pytest.mark.asyncio
 async def test_diagnostics_before_the_first_state(mock_hass, mock_hub, mock_config_entry, runtime_manager, coordinator):
     mock_hub.diagnostics.return_value = {"host": "h"}
     coordinator.data = None

@@ -56,6 +56,7 @@
       "host_in_use": "This IP address is already used by another Thermex hood."
     },
     "abort": {
+      "invalid_discovery": "The device announced an address that cannot be a Thermex hood.",
       "already_configured": "This Thermex hood has already been configured.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",

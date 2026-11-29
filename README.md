@@ -40,7 +40,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
   - Delayed turn-off timer status
 - **Binary Sensor**: Filter cleaning alert (hours and days thresholds)
 - **Buttons**: 
-  - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake)
+  - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
   - Start delayed turn-off
 
 ### Services Available

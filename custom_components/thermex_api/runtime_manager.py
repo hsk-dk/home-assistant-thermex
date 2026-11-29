@@ -1,12 +1,49 @@
 # custom_components/thermex_api/runtime_manager.py
 import logging
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
 from homeassistant.helpers.storage import Store
 from homeassistant.util.dt import parse_datetime, utcnow
 
+from .const import (
+    DEFAULT_ALERT_DAYS,
+    DEFAULT_ALERT_HOURS,
+    MINIMUM_RUNTIME_FOR_NO_RESET_ALERT,
+)
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def evaluate_filter_alert(
+    runtime_manager: "RuntimeManager", options: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Compare the runtime and the age of the filter with the thresholds.
+
+    Shared by the binary sensor and the fan's attributes, so they never disagree.
+    """
+    runtime_hours = runtime_manager.get_runtime_hours()
+    days_since_reset = runtime_manager.get_days_since_reset()
+    hours_threshold = options.get("fan_alert_hours", DEFAULT_ALERT_HOURS)
+    days_threshold = options.get("fan_alert_days", DEFAULT_ALERT_DAYS)
+
+    if days_since_reset is not None:
+        days_exceeded = days_since_reset >= days_threshold
+    else:
+        # No reset date recorded: only alert after some real use, so a new
+        # installation without any usage does not raise a false alarm
+        days_exceeded = runtime_hours > MINIMUM_RUNTIME_FOR_NO_RESET_ALERT
+
+    return {
+        "runtime_hours": runtime_hours,
+        "days_since_reset": days_since_reset,
+        "hours_threshold": hours_threshold,
+        "days_threshold": days_threshold,
+        "hours_exceeded": runtime_hours >= hours_threshold,
+        "days_exceeded": days_exceeded,
+        "last_reset": runtime_manager.get_last_reset(),
+    }
 
 class RuntimeManager:
     """Manages persistent runtime tracking for the Thermex fan."""
@@ -84,7 +121,7 @@ class RuntimeManager:
 
     async def save(self) -> None:
         """Save runtime data to persistent storage."""
-        await self._store.async_save(self._data)
+        await self._store.async_save(dict(self._data))
 
     def start(self) -> None:
         """Mark the start of a runtime session."""
@@ -95,7 +132,7 @@ class RuntimeManager:
         now = utcnow().timestamp()
         last_start = self._data.get("last_start")
         if last_start:
-            run = now - last_start
+            run = max(0.0, now - last_start)  # a clock set back must not subtract time
             self._data["runtime_hours"] = self._data.get("runtime_hours", 0.0) + run / 3600.0
             self._data["last_start"] = None
 
@@ -113,7 +150,8 @@ class RuntimeManager:
         if not last_start:
             return
         now = utcnow().timestamp()
-        self._data["runtime_hours"] = self._data.get("runtime_hours", 0.0) + (now - last_start) / 3600.0
+        run = max(0.0, now - last_start)
+        self._data["runtime_hours"] = self._data.get("runtime_hours", 0.0) + run / 3600.0
         self._data["last_start"] = now
 
     def reset(self) -> None:
@@ -123,6 +161,10 @@ class RuntimeManager:
         self._data["last_reset"] = utcnow().isoformat()
         self._data["last_start"] = None
 
+    def mark_reset(self) -> None:
+        """Record that the filter counts from now, keeping the hours and the open session."""
+        self._data["last_reset"] = utcnow().isoformat()
+
     def get_runtime_hours(self) -> float:
         """Get total runtime hours, including current session if fan is running."""
         total_hours: float = self._data.get("runtime_hours", 0.0)
@@ -130,7 +172,7 @@ class RuntimeManager:
         # If fan is currently running, add current session time
         last_start = self._data.get("last_start")
         if last_start:
-            current_session = (utcnow().timestamp() - last_start) / 3600.0
+            current_session = max(0.0, utcnow().timestamp() - last_start) / 3600.0
             total_hours += current_session
             
         return round(total_hours, 2)

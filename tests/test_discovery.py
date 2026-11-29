@@ -123,6 +123,33 @@ async def test_a_hood_added_by_hand_learns_its_mac_and_is_not_offered(hass):
     assert entry.data[CONF_HOST] == "10.0.1.203"
 
 
+@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.1.5", "224.0.0.1", "0.0.0.0", "fe80::1", "nonsense"])
+async def test_an_address_that_cannot_be_a_hood_is_refused(hass, ip):
+    entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
+
+    result = await discover(hass, seen(ip=ip))
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "invalid_discovery"
+    assert entry.data[CONF_HOST] == "10.0.1.203"
+
+
+async def test_an_announcement_does_not_move_a_hood_that_still_answers_where_it_is(hass):
+    from unittest.mock import MagicMock
+
+    entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
+
+    with patch("custom_components.thermex_api.async_setup_entry", return_value=True),             patch("custom_components.thermex_api.async_unload_entry", return_value=True):
+        await hass.config_entries.async_setup(entry.entry_id)
+        entry.runtime_data = MagicMock(hub=MagicMock(available=True))
+        result = await discover(hass, seen(ip="10.0.1.66"))
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "10.0.1.203"  # the API password stays where it is
+
+
 async def test_a_new_ip_address_from_the_router_is_followed(hass):
     entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
 

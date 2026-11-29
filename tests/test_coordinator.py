@@ -43,7 +43,8 @@ def test_listens_to_the_hoods_signal_and_stops_on_unload(mock_hass, mock_hub, mo
     with patch("custom_components.thermex_api.coordinator.async_dispatcher_connect") as connect:
         ThermexCoordinator(mock_hass, mock_config_entry, mock_hub, runtime)
 
-    assert connect.call_args.args[1] == mock_hub.signal
+    signals = [call.args[1] for call in connect.call_args_list]
+    assert signals == [mock_hub.signal, mock_hub.availability_signal]
     mock_config_entry.async_on_unload.assert_any_call(connect.return_value)
 
 
@@ -107,8 +108,48 @@ class TestRuntimeCounting:
 
         coord._handle_status(ON)
 
-        runtime.reset.assert_called_once()
-        assert runtime.start.call_count == 2  # restarted: reset closes the session
+        runtime.mark_reset.assert_called_once()  # only the date: stored hours are kept
+        runtime.reset.assert_not_called()
+        runtime.start.assert_called_once()
+
+    def test_losing_the_hood_closes_the_session(self, coord, runtime, mock_hub):
+        coord._handle_status(ON)
+        coord.hass.async_create_task.reset_mock()
+        mock_hub.available = False
+
+        coord._handle_availability()
+
+        runtime.stop.assert_called_once()  # the hours offline are not fan time
+        coord.hass.async_create_task.assert_called_once()  # and it is saved
+        assert coord._fan_session_open is False
+
+    def test_the_session_reopens_with_the_first_status_after_reconnecting(self, coord, runtime, mock_hub):
+        coord._handle_status(ON)
+        mock_hub.available = False
+        coord._handle_availability()
+        mock_hub.available = True
+        runtime.start.reset_mock()
+
+        coord._handle_availability()  # connection back: nothing yet
+        runtime.start.assert_not_called()
+        coord._handle_status(ON)  # the status that follows
+
+        runtime.start.assert_called_once()
+
+    def test_a_fan_that_was_off_is_not_affected_by_losing_the_hood(self, coord, runtime, mock_hub):
+        coord._handle_status(OFF)
+        mock_hub.available = False
+
+        coord._handle_availability()
+
+        runtime.stop.assert_not_called()
+
+    def test_a_connection_that_is_still_up_changes_nothing(self, coord, runtime, mock_hub):
+        coord._handle_status(ON)
+
+        coord._handle_availability()
+
+        runtime.stop.assert_not_called()
 
     def test_last_level_in_use_is_remembered_but_off_is_not(self, coord, runtime):
         coord._handle_status(ON)

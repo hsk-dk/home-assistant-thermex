@@ -13,6 +13,7 @@ from homeassistant.util.percentage import (
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
 from .entity import ThermexEntity
+from .runtime_manager import evaluate_filter_alert
 from .state import PRESET_BY_SPEED, PRESET_MODES, SPEED_BY_PRESET, FanState
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,15 +86,15 @@ class ThermexFan(ThermexEntity, FanEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        options = self.coordinator.config_entry.options
-        runtime_hours = self._runtime_manager.get_runtime_hours()
-        threshold = options.get("fan_alert_hours", 30)
+        alert = evaluate_filter_alert(
+            self._runtime_manager, self.coordinator.config_entry.options
+        )
         attributes: dict[str, Any] = {
-            "runtime_hours": runtime_hours,
+            "runtime_hours": alert["runtime_hours"],
             "filter_time": self._runtime_manager.get_filter_time(),
-            "last_reset": self._runtime_manager.get_last_reset(),
-            "threshold": threshold,
-            "alert": runtime_hours >= threshold,
+            "last_reset": alert["last_reset"],
+            "threshold": alert["hours_threshold"],
+            "alert": bool(alert["hours_exceeded"] or alert["days_exceeded"]),
             "delayed_off_active": self._delayed_off.active,
             "delayed_off_remaining": self._delayed_off.remaining,
             "delayed_off_delay": self._delayed_off.delay_minutes,
@@ -141,8 +142,9 @@ class ThermexFan(ThermexEntity, FanEntity):
             await self.async_set_preset_mode(self._last_active_preset)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._delayed_off.async_cancel()
+        # Cancel the timer only once the hood has accepted the command
         await self.async_set_preset_mode("off")
+        await self._delayed_off.async_cancel()
 
     # Entity actions (see __init__.FAN_ACTIONS)
 

@@ -1,15 +1,22 @@
 """Config and options flow for Thermex API."""
+import ipaddress
 import logging
+import re
 import uuid
 from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlowResult
 from homeassistant.const import CONF_DEVICE_ID, CONF_HOST, CONF_MAC
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.typing import UNDEFINED
 
@@ -25,9 +32,25 @@ from .hub import ThermexAuthError, ThermexHub
 
 _LOGGER = logging.getLogger(__name__)
 
+_HOSTNAME = re.compile(
+    r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+)
+
+
+def _valid_host(value: Any) -> str:
+    """An IPv4 address or a host name, nothing that could change the URL built from it."""
+    host = str(value).strip()
+    if not host or len(host) > 253 or not _HOSTNAME.match(host):
+        raise vol.Invalid("invalid host")
+    return host
+
+
+# The password is entered as a password: not readable on screen, not offered to autofill
+PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
 STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema({
-    vol.Required("host"): str,
-    vol.Required("api_key"): str,
+    vol.Required("host"): _valid_host,
+    vol.Required("api_key"): PASSWORD_SELECTOR,
 })
 # Not every model has the Decolight, so it is asked for when the hood is added
 # (the same option can be changed later under Configure).
@@ -35,7 +58,7 @@ STEP_USER_DATA_SCHEMA = STEP_RECONFIGURE_DATA_SCHEMA.extend({
     vol.Optional("enable_decolight", default=False): bool,
 })
 STEP_DISCOVERY_DATA_SCHEMA = vol.Schema({
-    vol.Required("api_key"): str,
+    vol.Required("api_key"): PASSWORD_SELECTOR,
     vol.Optional("enable_decolight", default=False): bool,
 })
 
@@ -110,10 +133,33 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """
         host = discovery_info.ip
         mac = format_mac(discovery_info.macaddress)
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            return self.async_abort(reason="invalid_discovery")
+        if (
+            address.version != 4
+            or address.is_loopback
+            or address.is_link_local
+            or address.is_multicast
+            or address.is_unspecified
+        ):
+            return self.async_abort(reason="invalid_discovery")
 
         for entry in self._async_current_entries(include_ignore=False):
             known_mac = entry.data.get(CONF_MAC)
             if known_mac == mac or (known_mac is None and entry.data.get(CONF_HOST) == host):
+                # A DHCP announcement is not proof of identity: while the hood answers
+                # at the address we have, never move the entry (and the API password)
+                # to another address on the strength of it.
+                hub = getattr(getattr(entry, "runtime_data", None), "hub", None)
+                if (
+                    entry.data.get(CONF_HOST) != host
+                    and entry.state is ConfigEntryState.LOADED
+                    and hub is not None
+                    and hub.available
+                ):
+                    return self.async_abort(reason="already_configured")
                 return self.async_update_reload_and_abort(
                     entry,
                     data_updates={CONF_HOST: host, CONF_MAC: mac},
@@ -184,16 +230,23 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if error:
                     errors["base"] = error
                 else:
+                    new_data = {**entry.data, "host": host, "api_key": user_input["api_key"]}
+                    if host != entry.data["host"]:
+                        # The address of another hood: the MAC learned for the old one
+                        # would let its DHCP announcements move this entry back
+                        new_data.pop(CONF_MAC, None)
                     return self.async_update_reload_and_abort(
                         entry,
                         title=host if entry.title == entry.data["host"] else UNDEFINED,
-                        data_updates={"host": host, "api_key": user_input["api_key"]},
+                        data=new_data,
                     )
 
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                STEP_RECONFIGURE_DATA_SCHEMA, user_input or entry.data
+                STEP_RECONFIGURE_DATA_SCHEMA,
+                # The stored password is not sent back to the browser
+                {"host": (user_input or entry.data)["host"]},
             ),
             errors=errors,
         )
@@ -222,7 +275,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required("api_key"): str}),
+            data_schema=vol.Schema({vol.Required("api_key"): PASSWORD_SELECTOR}),
             description_placeholders={"host": reauth_entry.data["host"]},
             errors=errors,
         )

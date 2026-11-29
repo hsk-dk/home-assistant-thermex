@@ -6,8 +6,8 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.components.fan import DOMAIN as FAN_DOMAIN
-from homeassistant.const import CONF_DEVICE_ID
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_DEVICE_ID, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
@@ -71,6 +71,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ThermexConfigEntry) ->
     device and entities (nothing in the registries has to change), and stop using
     the IP address as the config entry's unique id.
     """
+    if entry.version > 2:
+        return False  # written by a newer version: do not guess its format
     if entry.version == 1:
         device_id = f"thermex_{entry.data['host'].replace('.', '_')}"
         hass.config_entries.async_update_entry(
@@ -145,6 +147,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
             )
         )
 
+        # Home Assistant does not unload entries when it stops: save the open session
+        # here, or up to one checkpoint interval of running time is lost on a restart.
+        async def _save_on_stop(_event: Event) -> None:
+            runtime_manager.checkpoint()
+            await runtime_manager.save()
+
+        entry.async_on_unload(
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _save_on_stop)
+        )
+
         # 5) Forward setup to all platforms (the options flow reloads the entry itself)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
@@ -157,9 +169,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> 
     """Unload a config entry and clean up the hub."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        # Close the open session so a reload or restart does not lose the time
-        # the fan has been running since it started (a new session begins with
-        # the first status after the reload).
+        # Close the open session so a reload does not lose the time the fan has
+        # been running since it started (a new session begins with the first status
+        # after the reload). Home Assistant stopping is handled by `_save_on_stop`.
         runtime_manager = entry.runtime_data.runtime_manager
         runtime_manager.stop()
         await runtime_manager.save()

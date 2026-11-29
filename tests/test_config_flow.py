@@ -236,6 +236,96 @@ async def test_reconfigure_form_is_prefilled(hass):
     assert host.description == {"suggested_value": "192.168.1.100"}
 
 
+async def test_reconfigure_does_not_send_the_stored_password_back(hass):
+    entry = make_entry(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+
+    (key,) = [k for k in result["data_schema"].schema if str(k) == "api_key"]
+    assert key.description is None or "suggested_value" not in key.description
+    assert "'old'" not in str(result)
+
+
+async def test_the_password_is_asked_for_as_a_password():
+    from homeassistant.helpers.selector import TextSelector
+
+    from custom_components.thermex_api.config_flow import (
+        STEP_DISCOVERY_DATA_SCHEMA,
+        STEP_RECONFIGURE_DATA_SCHEMA,
+        STEP_USER_DATA_SCHEMA,
+    )
+
+    for schema in (STEP_USER_DATA_SCHEMA, STEP_RECONFIGURE_DATA_SCHEMA, STEP_DISCOVERY_DATA_SCHEMA):
+        (key,) = [k for k in schema.schema if str(k) == "api_key"]
+        assert isinstance(schema.schema[key], TextSelector)
+        assert schema.schema[key].config["type"] == "password"
+
+
+async def test_reconfigure_to_another_address_forgets_the_learned_mac(hass, connects):
+    entry = make_entry(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "mac": "44:17:93:aa:bb:cc"}
+    )
+    result = await entry.start_reconfigure_flow(hass)
+
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "192.168.1.200", "api_key": "new"}
+    )
+
+    assert "mac" not in entry.data
+    assert entry.data["host"] == "192.168.1.200"
+
+
+async def test_reconfigure_with_the_same_address_keeps_the_mac(hass, connects):
+    entry = make_entry(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "mac": "44:17:93:aa:bb:cc"}
+    )
+    result = await entry.start_reconfigure_flow(hass)
+
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "192.168.1.100", "api_key": "new"}
+    )
+
+    assert entry.data["mac"] == "44:17:93:aa:bb:cc"
+
+
+async def test_the_host_is_trimmed(hass, connects):
+    result = await start_user(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: "  192.168.1.100 "}
+    )
+
+    assert result["data"][CONF_HOST] == "192.168.1.100"
+    connects.assert_awaited_once_with(hass, "192.168.1.100", "secret")
+
+
+@pytest.mark.parametrize(
+    "host", ["", "evil.com:80/x?", "user@host", "192.168.1.1/24", "http://x", "host name", "a" * 300]
+)
+async def test_a_host_that_could_change_the_address_is_refused(hass, connects, host):
+    from homeassistant.data_entry_flow import InvalidData
+
+    result = await start_user(hass)
+
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(result["flow_id"], {**USER_INPUT, CONF_HOST: host})
+
+    connects.assert_not_called()
+
+
+@pytest.mark.parametrize("host", ["192.168.1.100", "thermex", "hood.local", "my-hood.lan"])
+async def test_addresses_and_host_names_are_accepted(hass, connects, host):
+    result = await start_user(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: host}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
 async def test_reconfigure_updates_host_and_password_and_the_title_follows(hass, connects):
     entry = make_entry(hass)
     result = await entry.start_reconfigure_flow(hass)

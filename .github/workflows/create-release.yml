@@ -82,8 +82,12 @@ jobs:
 
       - name: Validate inputs and setup environment
         id: setup
+        env:
+          # Through the environment, never pasted into the script: the tag is only
+          # checked below, after the line that reads it has run
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          TAG="${{ inputs.tag }}"
+          TAG="$INPUT_TAG"
 
           # Validate tag format
           if [[ ! $TAG =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+)?$ ]]; then
@@ -268,7 +272,7 @@ jobs:
         run: |
           echo "🔄 Converting draft release to published release..."
 
-          gh release edit "${{ steps.find_draft.outputs.draft_tag }}" \
+          gh release edit "$DRAFT_TAG" \
             --tag "${{ env.TAG_NAME }}" \
             --title "Release ${{ env.TAG_NAME }}" \
             --notes-file "release_notes.md" \
@@ -284,6 +288,7 @@ jobs:
           echo "✅ Draft release updated and published"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRAFT_TAG: ${{ steps.find_draft.outputs.draft_tag }}
 
       - name: Create new release
         if: ${{ !(inputs.use_draft && steps.find_draft.outputs.draft_exists == 'true' && steps.find_draft.outputs.draft_has_content == 'true' && inputs.release_notes == '') }}
