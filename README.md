@@ -111,7 +111,7 @@ the hood; if it is not offered, add the hood manually.
 
 ## Compatibility
 
-- **Home Assistant**: Version **2025.8.0** or later
+- **Home Assistant**: Version **2026.2.0** or later
 - **Thermex API**: Version **1.1** (WebSocket protocol)
 
 ## Known Supported Models
