@@ -109,6 +109,9 @@
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Hours until grease filter cleaning"
+      },
+      "thermex_sensor_days_until_cleaning": {
+        "name": "Days until grease filter cleaning"
       }
     },
     "button": {

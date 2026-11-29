@@ -35,6 +35,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **Light Entities**: Main light and Decolight (if enabled)
 - **Sensors**: 
   - Grease filter runtime hours, and hours until the next cleaning (counts down from the alert threshold)
+  - Days until the next cleaning (counts down from the days threshold; the cleaning notice goes on when either the hours or the days run out)
   - Connection status (diagnostic, disabled by default)
   - Last reset time, and days since it
   - Delayed turn-off timer status

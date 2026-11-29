@@ -109,6 +109,9 @@
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Horas hasta la limpieza del filtro de grasa"
+      },
+      "thermex_sensor_days_until_cleaning": {
+        "name": "Días hasta la limpieza del filtro de grasa"
       }
     },
     "button": {

@@ -109,6 +109,9 @@
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Tunteja rasvasuodattimen puhdistukseen"
+      },
+      "thermex_sensor_days_until_cleaning": {
+        "name": "Päiviä rasvasuodattimen puhdistukseen"
       }
     },
     "button": {

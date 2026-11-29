@@ -9,6 +9,7 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from custom_components.thermex_api.sensor import (
     ConnectionStatusSensor,
     DaysSinceResetSensor,
+    DaysUntilCleaningSensor,
     DelayedTurnOffSensor,
     HoursUntilCleaningSensor,
     LastResetSensor,
@@ -26,7 +27,8 @@ async def test_setup_adds_the_sensors(coordinator, mock_hass, mock_config_entry)
 
     kinds = {type(e) for e in add.call_args.args[0]}
     assert kinds == {
-        LastResetSensor, DaysSinceResetSensor, RuntimeHoursSensor, HoursUntilCleaningSensor,
+        LastResetSensor, DaysSinceResetSensor, DaysUntilCleaningSensor, RuntimeHoursSensor,
+        HoursUntilCleaningSensor,
         ConnectionStatusSensor, DelayedTurnOffSensor,
     }
 
@@ -264,3 +266,57 @@ class TestDaysSinceResetSensor:
 
         sensor._hourly(None)
         sensor.async_write_ha_state.assert_called_once()
+
+
+class TestDaysUntilCleaningSensor:
+    @pytest.fixture
+    def sensor(self, coordinator, mock_hass):
+        entity = DaysUntilCleaningSensor(coordinator)
+        entity.hass = mock_hass
+        entity.async_write_ha_state = MagicMock()
+        return entity
+
+    def test_modelling(self, sensor, coordinator, mock_hub):
+        mock_hub.available = False
+
+        assert sensor.device_class == SensorDeviceClass.DURATION
+        assert sensor.native_unit_of_measurement == UnitOfTime.DAYS
+        assert sensor.state_class == SensorStateClass.MEASUREMENT
+        assert sensor.unique_id == "test_thermex_hub_days_until_cleaning"
+        assert sensor.translation_key == "thermex_sensor_days_until_cleaning"
+        assert sensor.available is True  # computed from stored data
+
+    def test_counts_down_from_the_configured_days(self, sensor, coordinator, runtime_manager):
+        coordinator.config_entry.options = {"fan_alert_days": 90}
+        runtime_manager.get_days_since_reset.return_value = 25
+
+        assert sensor.native_value == 65
+
+    def test_uses_the_default_when_nothing_is_configured(self, sensor, coordinator, runtime_manager):
+        coordinator.config_entry.options = {}
+        runtime_manager.get_days_since_reset.return_value = 10
+
+        assert sensor.native_value == 80
+
+    def test_stops_at_zero_when_the_filter_is_overdue(self, sensor, coordinator, runtime_manager):
+        coordinator.config_entry.options = {"fan_alert_days": 90}
+        runtime_manager.get_days_since_reset.return_value = 400
+
+        assert sensor.native_value == 0
+
+    def test_unknown_until_there_is_a_reset_date(self, sensor, runtime_manager):
+        runtime_manager.get_days_since_reset.return_value = None
+
+        assert sensor.native_value is None
+
+    @pytest.mark.asyncio
+    async def test_is_refreshed_every_hour_like_the_days_since_reset(self, sensor, mock_hass):
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        sensor.async_on_remove = MagicMock()
+        with patch("custom_components.thermex_api.sensor.async_track_time_interval") as track, \
+                patch("custom_components.thermex_api.entity.ThermexEntity.async_added_to_hass"):
+            await sensor.async_added_to_hass()
+
+        assert track.call_args.args[2] == timedelta(hours=1)
