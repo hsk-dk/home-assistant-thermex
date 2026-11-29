@@ -134,12 +134,19 @@ class DelayedOffManager:
 
         A timer is only resumed while the fan is still running: if it was switched off
         in the meantime (e.g. with the remote), turning it off later would surprise
-        whoever switched it on again.
+        whoever switched it on again. One that is further away than a timer can be
+        set is not believed either: it comes from a clock that was wrong when it was
+        stored or is wrong now (a Raspberry Pi without a clock before the time sync),
+        and would otherwise keep the fan running for years.
         """
         due = self._runtime_manager.get_delayed_off()
         if due is None:
             return
-        if due > dt_util.now() and self._fan_running():
+        now = dt_util.now()
+        if (
+            now < due <= now + timedelta(minutes=MAX_DELAYED_OFF_MINUTES)
+            and self._fan_running()
+        ):
             self._arm(due)
         else:
             self._runtime_manager.set_delayed_off(None)

@@ -136,6 +136,27 @@ async def test_pending_timer_is_dropped_if_the_fan_was_switched_off_meanwhile(
 
 
 @pytest.mark.asyncio
+async def test_a_timer_further_away_than_the_longest_delay_is_dropped(manager, runtime, timers):
+    """A clock that was wrong (no battery, time not synced yet) must not park the timer for years."""
+    runtime.set_delayed_off(dt_util.now() + timedelta(days=365 * 50))
+
+    manager.restore()
+
+    assert not manager.active
+    assert runtime.get_delayed_off() is None
+    assert timers == []
+
+
+@pytest.mark.asyncio
+async def test_the_longest_allowed_delay_is_still_resumed(manager, runtime, timers):
+    runtime.set_delayed_off(dt_util.now() + timedelta(minutes=119))
+
+    manager.restore()
+
+    assert manager.active
+
+
+@pytest.mark.asyncio
 async def test_timer_that_came_due_while_down_is_dropped(manager, runtime, timers):
     runtime.set_delayed_off(dt_util.now() - timedelta(minutes=5))
 

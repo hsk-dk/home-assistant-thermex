@@ -65,6 +65,8 @@ concurrency:
 
 jobs:
   create-release:
+    # A release is cut from main only: from another branch it would bump and tag that branch
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,7 +77,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -293,7 +295,7 @@ jobs:
       - name: Create new release
         if: ${{ !(inputs.use_draft && steps.find_draft.outputs.draft_exists == 'true' && steps.find_draft.outputs.draft_has_content == 'true' && inputs.release_notes == '') }}
         id: create_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: thermex_api.zip
           tag_name: ${{ env.TAG_NAME }}
