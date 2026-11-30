@@ -434,6 +434,37 @@ async def test_options_flow_shows_the_current_values_and_saves_changes(hass):
     }
 
 
+def test_the_options_are_number_boxes_with_units():
+    from homeassistant.helpers.selector import NumberSelector
+
+    units = {}
+    for key, validator in OPTIONS_SCHEMA.schema.items():
+        if str(key) == "enable_decolight":
+            continue
+        selector = validator.validators[0]
+        assert isinstance(selector, NumberSelector)
+        units[str(key)] = (selector.config["unit_of_measurement"], selector.config["min"], selector.config["max"])
+
+    assert units == {
+        "fan_alert_hours": ("h", 1, 1000),
+        "fan_alert_days": ("d", 1, 365),
+        "fan_auto_off_delay": ("min", 1, 120),
+    }
+
+
+def test_the_options_are_stored_as_whole_numbers():
+    saved = OPTIONS_SCHEMA({"fan_alert_hours": 12.0, "fan_alert_days": 30.0, "fan_auto_off_delay": 15.0})
+
+    assert saved == {"enable_decolight": False, "fan_alert_hours": 12, "fan_alert_days": 30, "fan_auto_off_delay": 15}
+    assert all(type(saved[k]) is int for k in ("fan_alert_hours", "fan_alert_days", "fan_auto_off_delay"))
+
+
+def test_the_options_keep_their_defaults():
+    saved = OPTIONS_SCHEMA({})
+
+    assert (saved["fan_alert_hours"], saved["fan_alert_days"], saved["fan_auto_off_delay"]) == (30, 90, 10)
+
+
 async def test_options_flow_rejects_values_out_of_range(hass):
     entry = make_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
