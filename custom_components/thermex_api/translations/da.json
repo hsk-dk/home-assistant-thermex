@@ -109,6 +109,9 @@
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Timer til rengøring af fedtfilter"
+      },
+      "thermex_sensor_days_until_cleaning": {
+        "name": "Dage til rengøring af fedtfilter"
       }
     },
     "button": {

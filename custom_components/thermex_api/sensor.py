@@ -2,7 +2,7 @@
 """
 Thermex API sensors:
  - grease filter runtime (hours) and hours until the next cleaning
- - last reset of the runtime counter and days since it
+ - last reset of the runtime counter, days since it and days until the next cleaning
  - connection status (diagnostic)
  - scheduled delayed turn-off
 """
@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util.dt import parse_datetime
 
-from .const import DEFAULT_ALERT_HOURS, RUNTIME_UPDATE_INTERVAL
+from .const import DEFAULT_ALERT_DAYS, DEFAULT_ALERT_HOURS, RUNTIME_UPDATE_INTERVAL
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
 from .entity import ThermexEntity
@@ -42,6 +42,7 @@ async def async_setup_entry(
     async_add_entities([
         LastResetSensor(coordinator),
         DaysSinceResetSensor(coordinator),
+        DaysUntilCleaningSensor(coordinator),
         RuntimeHoursSensor(coordinator),
         HoursUntilCleaningSensor(coordinator),
         ConnectionStatusSensor(coordinator),
@@ -157,6 +158,28 @@ class DaysSinceResetSensor(ThermexEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         return self._runtime_manager.get_days_since_reset()
+
+
+class DaysUntilCleaningSensor(DaysSinceResetSensor):
+    """Days left before the grease filter should be cleaned (0 once it is due).
+
+    The cleaning notice goes on when either the hours or the days run out; this is the
+    days side of it, next to "hours until cleaning".
+    """
+
+    _attr_translation_key = "thermex_sensor_days_until_cleaning"
+
+    def __init__(self, coordinator: ThermexCoordinator):
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self._hub.unique_id}_days_until_cleaning"
+
+    @property
+    def native_value(self) -> int | None:
+        days = self._runtime_manager.get_days_since_reset()
+        if days is None:
+            return None  # not reset yet: the days have not started to count
+        threshold: int = self.coordinator.config_entry.options.get("fan_alert_days", DEFAULT_ALERT_DAYS)
+        return max(0, threshold - days)
 
 
 class LastResetSensor(ThermexEntity, SensorEntity):

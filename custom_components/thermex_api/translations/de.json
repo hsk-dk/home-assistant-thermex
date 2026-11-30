@@ -109,6 +109,9 @@
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Stunden bis zur Reinigung des Fettfilters"
+      },
+      "thermex_sensor_days_until_cleaning": {
+        "name": "Tage bis zur Reinigung des Fettfilters"
       }
     },
     "button": {
