@@ -25,6 +25,11 @@ on:
         required: false
         type: boolean
         default: false
+      require_green_ci:
+        description: 'Refuse to release unless every check on this commit has passed'
+        required: false
+        type: boolean
+        default: true
 
   workflow_call:
     inputs:
@@ -51,6 +56,11 @@ on:
         required: false
         type: boolean
         default: false
+      require_green_ci:
+        description: 'Refuse to release unless every check on this commit has passed'
+        required: false
+        type: boolean
+        default: true
     outputs:
       release_url:
         description: "URL of the created release"
@@ -70,6 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      checks: read
 
     outputs:
       release_url: ${{ steps.finalize.outputs.release_url }}
@@ -110,6 +121,30 @@ jobs:
           echo "✅ Tag: $TAG"
           echo "✅ Version: $VERSION"
           echo "✅ Pre-release: ${{ inputs.prerelease }}"
+
+      - name: Require green CI on this commit
+        if: ${{ inputs.require_green_ci }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # Every check run of the commit except this job itself must have passed
+          RUNS=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100")
+          OTHERS='[.check_runs[] | select(.name != "create-release")]'
+          TOTAL=$(echo "$RUNS" | jq "$OTHERS | length")
+          NOT_GREEN=$(echo "$RUNS" | jq -r "$OTHERS | map(select(.status != \"completed\" or (. as \$r | [\"success\",\"skipped\",\"neutral\"] | index(\$r.conclusion) | not)) | .name) | join(\", \")")
+
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "❌ No checks found for $SHA, so nothing shows that it is good"
+            exit 1
+          fi
+          if [ -n "$NOT_GREEN" ]; then
+            echo "❌ These checks on $SHA have not passed: $NOT_GREEN"
+            echo "💡 Wait for them (or fix them), or start the release with require_green_ci off"
+            exit 1
+          fi
+          echo "✅ All $TOTAL checks on $SHA have passed"
 
       - name: Check if tag already exists on remote
         run: |
