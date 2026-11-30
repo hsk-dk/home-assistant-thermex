@@ -22,8 +22,10 @@ from .const import (
     MAX_ERROR_TEXT,
     MAX_MISSED_HEARTBEATS,
     MAX_RECONNECT_ATTEMPTS,
+    MAX_RECONNECT_PAUSE,
     MIN_CONNECTION_LIFETIME,
     MIN_CONNECTION_LIFETIME_PAUSE,
+    QUIET_AFTER_QUICK_CLOSES,
     THERMEX_NOTIFY,
     WEBSOCKET_PATH,
     WEBSOCKET_REQUEST_TIMEOUT,
@@ -83,6 +85,7 @@ class ThermexHub:
         self.last_error: str | None = None
         self.recent_messages: collections.deque[Any] = collections.deque(maxlen=10)
         self._connected_at = 0.0
+        self._quick_closes = 0  # connections in a row that the hood closed right after opening
 
         self._reconnect_lock = asyncio.Lock()
         self._reconnect_delay = DEFAULT_RECONNECT_DELAY
@@ -124,11 +127,18 @@ class ThermexHub:
         previous = self._connection_state
         self._connection_state = state
         if was_available != self.available and not self._closing:
+            # A hood that keeps closing the connection would fill the log with the same two
+            # lines every few seconds: say it once (see the receive loop), then only debug
+            quiet = self._quick_closes > QUIET_AFTER_QUICK_CLOSES
             if self.available:
-                _LOGGER.info("Connection to Thermex hood %s restored", self._host)
+                _LOGGER.log(
+                    logging.DEBUG if quiet else logging.INFO,
+                    "Connection to Thermex hood %s restored", self._host,
+                )
             else:
-                _LOGGER.warning(
-                    "Connection to Thermex hood %s lost: %s", self._host, self.last_error or state
+                _LOGGER.log(
+                    logging.DEBUG if quiet else logging.WARNING,
+                    "Connection to Thermex hood %s lost: %s", self._host, self.last_error or state,
                 )
         if state != previous:
             async_dispatcher_send(self._hass, self.availability_signal)
@@ -414,20 +424,37 @@ class ThermexHub:
                     + (f": {exc}" if exc else "")
                 )
         finally:
+            current = ws is self._ws and not self._closing
+            if current:
+                lived = asyncio.get_event_loop().time() - self._connected_at
+                self._quick_closes = self._quick_closes + 1 if lived < MIN_CONNECTION_LIFETIME else 0
+                if self._quick_closes == QUIET_AFTER_QUICK_CLOSES + 1:
+                    _LOGGER.warning(
+                        "Thermex hood %s keeps closing the connection right after it opens: "
+                        "reconnecting more slowly, and logging only at debug level until it holds",
+                        self._host,
+                    )
             self._set_connection_state("disconnected")
             # Reconnect right away instead of waiting for the next watchdog tick,
             # unless we are shutting down or a reconnect already replaced this socket.
-            if ws is self._ws and not self._closing:
+            if current:
                 # Requests sent on this socket will never be answered: release them now so
                 # they are re-sent on the new connection instead of waiting out the timeout.
                 self._release_pending()
-                # A connection that was closed right after it opened is reopened
-                # after a short pause, so a misbehaving hood is not hammered.
-                lived = asyncio.get_event_loop().time() - self._connected_at
-                pause = MIN_CONNECTION_LIFETIME_PAUSE if lived < MIN_CONNECTION_LIFETIME else 0.0
+                # A connection that was closed right after it opened is reopened after
+                # a pause that doubles each time in a row, so a misbehaving hood is not hammered.
                 self._hass.async_create_background_task(
-                    self._reconnect_now(pause), f"{DOMAIN}_reconnect_{self._entry_id}"
+                    self._reconnect_now(self._reconnect_pause()), f"{DOMAIN}_reconnect_{self._entry_id}"
                 )
+
+    def _reconnect_pause(self) -> float:
+        """Seconds to wait before reopening a connection: none after a good one."""
+        if not self._quick_closes:
+            return 0.0
+        return min(
+            float(MAX_RECONNECT_PAUSE),
+            float(MIN_CONNECTION_LIFETIME_PAUSE * 2 ** (self._quick_closes - 1)),
+        )
 
     def _release_pending(self) -> None:
         """Wake every request that is waiting on the connection that just closed."""
