@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Lys i kjøkkenhette"
+        "name": "Lys"
       },
       "thermex_decolight": {
-        "name": "Dekorasjonslys i kjøkkenhette"
+        "name": "Dekorasjonslys"
       }
     }
   },

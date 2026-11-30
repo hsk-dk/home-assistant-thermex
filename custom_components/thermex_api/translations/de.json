@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Licht der Dunstabzugshaube"
+        "name": "Licht"
       },
       "thermex_decolight": {
-        "name": "Dekorlicht der Dunstabzugshaube"
+        "name": "Dekorlicht"
       }
     }
   },

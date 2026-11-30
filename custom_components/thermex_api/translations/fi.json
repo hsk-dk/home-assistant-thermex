@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Liesituulettimen valo"
+        "name": "Valo"
       },
       "thermex_decolight": {
-        "name": "Liesituulettimen koristevalo"
+        "name": "Koristevalo"
       }
     }
   },

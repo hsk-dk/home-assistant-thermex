@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Luz de la campana"
+        "name": "Luz"
       },
       "thermex_decolight": {
-        "name": "Luz decorativa de la campana"
+        "name": "Luz decorativa"
       }
     }
   },

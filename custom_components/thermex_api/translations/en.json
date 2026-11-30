@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Hood Light"
+        "name": "Light"
       },
       "thermex_decolight": {
-        "name": "Hood Deco Light"
+        "name": "Decolight"
       }
     }
   },

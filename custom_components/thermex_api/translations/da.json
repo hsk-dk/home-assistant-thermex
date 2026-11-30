@@ -145,10 +145,10 @@
     },
     "light": {
       "thermex_light": {
-        "name": "Emhættelys"
+        "name": "Lys"
       },
       "thermex_decolight": {
-        "name": "Emhættens dekorationslys"
+        "name": "Dekorationslys"
       }
     }
   },
