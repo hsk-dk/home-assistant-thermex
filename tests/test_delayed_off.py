@@ -282,3 +282,25 @@ async def test_minutes_override_the_configured_delay_for_one_run(manager, runnin
     await manager.async_start()
 
     assert manager.remaining == 15  # the next run is back to the option
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [None, HomeAssistantError("offline")])
+async def test_a_timer_started_while_the_old_one_is_firing_survives(
+    manager, mock_hub, runtime, timers, error
+):
+    async def send(_body):
+        await manager.async_start(30)  # the user asks again while the command is on its way
+        if error:
+            raise error
+
+    mock_hub.send_update = AsyncMock(side_effect=send)
+    await manager.async_start(5)
+    timers.clear()
+
+    await manager._due(dt_util.now())
+
+    assert manager.active and manager.remaining == 30
+    assert runtime.get_delayed_off() == manager.scheduled_time
+    assert len(timers) == 2  # the new turn-off and countdown, no retry of the old one
+    timers[0][2].assert_not_called()

@@ -624,7 +624,7 @@ class TestThermexHubLifecycle:
         active = 0
         max_active = 0
 
-        async def fake_send(request, body):
+        async def fake_send(request, body, resend_if_lost):
             nonlocal active, max_active
             active += 1
             max_active = max(max_active, active)
@@ -644,7 +644,7 @@ class TestThermexHubLifecycle:
         """Requests of different types are not blocked by each other."""
         started = []
 
-        async def fake_send(request, body):
+        async def fake_send(request, body, resend_if_lost):
             started.append(request)
             await asyncio.sleep(0.01)
             return {"Status": 200}
@@ -1400,7 +1400,7 @@ class TestThermexHubStatusFlow:
 
         await hub._request_initial_status()
 
-        hub.send_request.assert_awaited_once_with("status", {})
+        hub.send_request.assert_awaited_once_with("status", {}, resend_if_lost=False)
 
     @pytest.mark.asyncio
     async def test_failed_initial_status_is_not_fatal(self, hub):

@@ -183,7 +183,7 @@ actions:
 
 ### Removing the integration
 
-Go to Settings → Devices & Services → Thermex Hood → ⋮ → **Delete**. The entities and the device are removed with it; the stored filter time is kept in Home Assistant's `.storage` folder until you delete it by hand, so a hood you add again starts from where it was. Then remove the files from `custom_components/thermex_api` (or uninstall it in the Marketplace or HACS) and restart Home Assistant.
+Go to Settings → Devices & Services → Thermex Hood → ⋮ → **Delete**. The entities, the device and the stored filter time are removed with it, so a hood you add again starts from zero. To change the address or the password, use **Reconfigure** instead, which keeps them. Then remove the files from `custom_components/thermex_api` (or uninstall it in the Marketplace or HACS) and restart Home Assistant.
 
 ### Debug Information
 

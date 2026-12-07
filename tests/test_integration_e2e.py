@@ -1,18 +1,26 @@
 """End-to-end: the real integration in a real Home Assistant, talking to a fake hood."""
 import asyncio
 import json
-from datetime import UTC, datetime
+import logging
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
-from custom_components.thermex_api.const import DOMAIN
+from custom_components.thermex_api.const import DOMAIN, OFFLINE_ISSUE_DELAY
+from custom_components.thermex_api.diagnostics import async_get_config_entry_diagnostics
+from custom_components.thermex_api.hub import ThermexHub
 
 DEVICE_ID = "thermex_e2e"
 PASSWORD = "secret"
@@ -725,3 +733,140 @@ async def test_a_password_the_hood_rejects_asks_for_a_new_one(hass, entry, hood)
     assert result["reason"] == "reauth_successful"
     await wait_for(hass, lambda: hass.states.get(fan_id).state != STATE_UNAVAILABLE)
     assert entry.data["api_key"] == "changed in the app"
+
+
+# --- A hood that cannot be reached, and one that hangs up ----------------------------------
+
+
+def unreachable_entry(hass, **kwargs):
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, version=2, unique_id=DEVICE_ID,
+        data={"host": "127.0.0.1", "api_key": PASSWORD, "device_id": DEVICE_ID},
+        **kwargs,
+    )
+    config_entry.add_to_hass(hass)
+    return config_entry
+
+
+def offline_issues(hass):
+    return [issue_id for (domain, issue_id) in ir.async_get(hass).issues if domain == DOMAIN]
+
+
+async def an_hour_passes(hass):
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=OFFLINE_ISSUE_DELAY + 1))
+    await hass.async_block_till_done()
+
+
+async def test_diagnostics_work_while_the_hood_is_unreachable(hass, socket_enabled, enable_custom_integrations):
+    config_entry = unreachable_entry(hass)
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+
+        result = await async_get_config_entry_diagnostics(hass, config_entry)
+
+    assert result["entry_state"] == "setup_retry"
+    assert result["reason"]
+    assert result["data"]["api_key"] == "**REDACTED**"
+    assert "127.0.0.1" not in str(result) and PASSWORD not in str(result)
+    await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_a_hood_unreachable_at_startup_raises_the_repair_until_it_answers(
+    hass, hood, enable_custom_integrations
+):
+    config_entry = unreachable_entry(hass)
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        assert offline_issues(hass) == []
+
+        await an_hour_passes(hass)
+        assert offline_issues(hass) == [f"hood_offline_{config_entry.entry_id}"]
+
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert offline_issues(hass) == []
+    await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize("action", ["disable", "remove"])
+@pytest.mark.parametrize("raised", [False, True])
+async def test_giving_up_on_an_unreachable_hood_leaves_no_repair(
+    hass, socket_enabled, enable_custom_integrations, action, raised
+):
+    config_entry = unreachable_entry(hass)
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        if raised:
+            await an_hour_passes(hass)
+            assert offline_issues(hass)
+
+        if action == "disable":
+            await hass.config_entries.async_set_disabled_by(
+                config_entry.entry_id, ConfigEntryDisabler.USER
+            )
+        else:
+            await hass.config_entries.async_remove(config_entry.entry_id)
+        await hass.async_block_till_done()
+        await an_hour_passes(hass)
+
+    assert offline_issues(hass) == []
+
+
+async def test_deleting_the_entry_removes_the_stored_filter_time(hass, entry, hood, hass_storage):
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    key = f"{DOMAIN}_{entry.entry_id}_runtime.json"
+    assert key in hass_storage
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert key not in hass_storage
+
+
+async def test_a_hood_that_hangs_up_right_after_login_is_left_alone_quietly(
+    hass, socket_enabled, enable_custom_integrations, caplog
+):
+    logins = []
+
+    async def hang_up(request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        async for msg in ws:
+            if msg.type == WSMsgType.TEXT and json.loads(msg.data)["Request"] == "Authenticate":
+                logins.append(request)
+                await ws.send_json({"Response": "Authenticate", "Status": 200})
+                await asyncio.sleep(0.05)
+                await ws.close()
+        return ws
+
+    app = web.Application()
+    app.router.add_get("/api", hang_up)
+    server = TestServer(app)
+    await server.start_server()
+    hub = ThermexHub(hass, "127.0.0.1", PASSWORD, "hang_up")
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", server.port):
+        await asyncio.wait_for(hub.connect(), timeout=3)  # it used to wait 10 s for itself
+        await settle(hass, 1)
+    await hub.close()
+    await server.close()
+
+    assert len(logins) == 1  # the next attempt waits for the pause
+    assert [r.getMessage() for r in caplog.records
+            if r.levelno >= logging.WARNING and r.name.startswith("custom_components")
+            and "lost" not in r.getMessage()] == []
+
+
+async def test_the_repair_follows_a_new_address(hass, socket_enabled, enable_custom_integrations):
+    config_entry = unreachable_entry(hass)
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        hass.config_entries.async_update_entry(
+            config_entry, data={**config_entry.data, "host": "localhost"}
+        )
+        await hass.config_entries.async_reload(config_entry.entry_id)
+        await an_hour_passes(hass)
+
+        (issue,) = [i for (d, _), i in ir.async_get(hass).issues.items() if d == DOMAIN]
+        assert issue.translation_placeholders == {"host": "localhost"}
+    await hass.config_entries.async_remove(config_entry.entry_id)

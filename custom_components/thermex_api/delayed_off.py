@@ -57,6 +57,7 @@ class DelayedOffManager:
         self.remaining = 0  # whole minutes left
         self.scheduled_time: datetime | None = None
         self._attempt = 0  # sending attempts made for the current turn-off
+        self._generation = 0  # goes up whenever the pending turn-off is dropped
         self._shut_down = False
 
     @property
@@ -173,6 +174,7 @@ class DelayedOffManager:
 
     @callback
     def _cancel_timers(self) -> None:
+        self._generation += 1
         if self._off_handle:
             self._off_handle()
             self._off_handle = None
@@ -199,22 +201,29 @@ class DelayedOffManager:
         _LOGGER.info("Executing delayed turn-off")
         self._off_handle = None
         self._attempt += 1
+        generation = self._generation
+        error: HomeAssistantError | None = None
         try:
             await self._hub.send_update({"Fan": {"fanonoff": 0, "fanspeed": 0}})
         except HomeAssistantError as err:
+            error = err
+        if generation != self._generation and not self._shut_down:
+            # Cancelled or replaced while sending: a new timer is not ours to touch
+            return
+        if error is not None:
             if self._shut_down:
                 return  # still saved: the timer resumes after the reload
             if self._attempt < DELAYED_OFF_RETRIES:
                 # The hood may just be reconnecting: keep the timer and try again
                 _LOGGER.warning(
                     "Delayed turn-off failed (%s), trying again in %d seconds",
-                    err,
+                    error,
                     DELAYED_OFF_RETRY_SECONDS,
                 )
                 self._off_handle = async_call_later(
                     self._hass, DELAYED_OFF_RETRY_SECONDS, self._due
                 )
                 return
-            _LOGGER.error("Delayed turn-off failed: %s", err)
+            _LOGGER.error("Delayed turn-off failed: %s", error)
         self._attempt = 0
         await self.async_cancel()

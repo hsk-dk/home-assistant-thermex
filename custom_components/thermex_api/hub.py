@@ -341,7 +341,9 @@ class ThermexHub:
             )
 
         try:
-            proto_resp = await self.send_request("protocolversion", {})
+            # Without the resend: this runs while reconnecting, and a resend would
+            # wait for that very reconnection to finish
+            proto_resp = await self.send_request("protocolversion", {}, resend_if_lost=False)
             if proto_resp.get("Status") == 200:
                 data = proto_resp.get("Data", {})
                 # Handle both formats: {"Version": "1.1"} or {"MajorVersion": 1, "MinorVersion": 1}
@@ -359,10 +361,15 @@ class ThermexHub:
                 _LOGGER.error("ProtocolVersion returned non-200 status: %s", proto_resp)
         except TimeoutError:
             _LOGGER.debug("No ProtocolVersion response within timeout, skipping negotiation")
+        except ConnectionError as err:
+            # The "connection lost" message already says why
+            _LOGGER.debug("ProtocolVersion request failed: %s", err)
         except Exception as err:
             _LOGGER.error("ProtocolVersion request failed: %s", err)
             self.last_error = f"ProtocolVersion request failed: {err}"
         await asyncio.sleep(0.1)
+        if ws.closed:
+            return  # the receive loop reconnects, after a pause if it was closed at once
         self._hass.async_create_background_task(
             self._request_initial_status(), f"{DOMAIN}_initial_status_{self._entry_id}"
         )
@@ -550,19 +557,26 @@ class ThermexHub:
                 _LOGGER.error("ThermexHub: Watchdog loop error: %s", err)
                 await asyncio.sleep(5)  # Wait before retrying
 
-    async def send_request(self, request: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def send_request(
+        self, request: str, body: dict[str, Any], *, resend_if_lost: bool = True
+    ) -> dict[str, Any]:
         """Send a request and wait for its matching response.
 
         Responses carry no request id and are matched by name, so concurrent
         requests of the same type are queued instead of overwriting each other.
+
+        `resend_if_lost=False` is for the requests that belong to one connection: if
+        it closes they fail at once instead of opening the next one themselves.
         """
         if self._closing:
             raise ConnectionError("Hub is closing")
         lock = self._request_locks.setdefault(request.lower(), asyncio.Lock())
         async with lock:
-            return await self._send_request(request, body)
+            return await self._send_request(request, body, resend_if_lost)
 
-    async def _send_request(self, request: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def _send_request(
+        self, request: str, body: dict[str, Any], resend_if_lost: bool = True
+    ) -> dict[str, Any]:
         """Send a request and wait for its response, with one retry on timeout."""
         if self._closing:
             raise ConnectionError("Hub is closing")
@@ -641,7 +655,7 @@ class ThermexHub:
                         attempt,
                     )
                     self._pending.pop(key, None)
-                    if attempt == 2:
+                    if attempt == 2 or not resend_if_lost:
                         raise ConnectionError(
                             f"Connection lost while waiting for '{request}'"
                         ) from None
@@ -737,7 +751,10 @@ class ThermexHub:
         The receive loop dispatches the answer like any other Status.
         """
         try:
-            await self.send_request("status", {})
+            await self.send_request("status", {}, resend_if_lost=False)
+        except ConnectionError as exc:
+            # The next connection asks again
+            _LOGGER.debug("Initial STATUS request failed: %s", exc)
         except Exception as exc:
             _LOGGER.warning("Initial STATUS request failed: %s", exc)
 

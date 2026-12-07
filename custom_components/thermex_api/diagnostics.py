@@ -28,7 +28,18 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ThermexConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry (never the API password)."""
-    data = entry.runtime_data
+    host = entry.data.get("host", "")
+    data = getattr(entry, "runtime_data", None)
+    if data is None:
+        # Not loaded, typically because the hood cannot be reached: that is when a
+        # download is wanted the most, so report why instead of failing
+        not_loaded = {
+            "entry_state": entry.state.value,
+            "reason": entry.reason,
+            "data": dict(entry.data),
+            "options": dict(entry.options),
+        }
+        return async_redact_data(_scrub(not_loaded, host), TO_REDACT)
     runtime_manager = data.runtime_manager
     state = data.coordinator.data
 
@@ -41,4 +52,4 @@ async def async_get_config_entry_diagnostics(
             "days_since_reset": runtime_manager.get_days_since_reset(),
         },
     }
-    return async_redact_data(_scrub(diagnostics, entry.data.get("host", "")), TO_REDACT)
+    return async_redact_data(_scrub(diagnostics, host), TO_REDACT)

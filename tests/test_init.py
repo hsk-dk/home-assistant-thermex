@@ -14,7 +14,9 @@ def mock_coordinator():
     coordinator = MagicMock()
     coordinator.async_config_entry_first_refresh = AsyncMock()
     with patch('custom_components.thermex_api.ThermexCoordinator', return_value=coordinator) as cls, \
-         patch('custom_components.thermex_api.OfflineIssue') as offline:
+         patch('custom_components.thermex_api.OfflineIssue') as offline, \
+         patch('custom_components.thermex_api.async_watch_unreachable'), \
+         patch('custom_components.thermex_api.async_stop_watching'):
         coordinator.cls = cls
         coordinator.offline_issue = offline
         yield coordinator

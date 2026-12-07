@@ -28,7 +28,7 @@ from .const import (
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry, ThermexData
 from .hub import ThermexAuthError, ThermexHub
-from .repairs import OfflineIssue
+from .repairs import OfflineIssue, async_stop_watching, async_watch_unreachable
 from .runtime_manager import RuntimeManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +85,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ThermexConfigEntry) ->
     return True
 
 
+def _runtime_store(hass: HomeAssistant, entry: ThermexConfigEntry) -> Store[dict[str, Any]]:
+    """Where the filter time of one entry is kept."""
+    return Store(hass, STORAGE_VERSION, RUNTIME_STORAGE_FILE.format(entry_id=entry.entry_id))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> bool:
     """Set up Thermex API from a config entry."""
     integration = await async_get_integration(hass, DOMAIN)
@@ -98,12 +103,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
     try:
         await hub.connect()
     except ThermexAuthError as err:
+        async_stop_watching(hass, entry.entry_id)  # it is there: reauthentication takes over
         raise ConfigEntryAuthFailed(
             translation_domain=DOMAIN,
             translation_key="invalid_auth",
             translation_placeholders={"host": host},
         ) from err
     except Exception as err:
+        async_watch_unreachable(hass, entry, host)
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
@@ -116,18 +123,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
     # Anything below can fail; never leave the websocket open if setup aborts
     try:
         # 2) Initialize & load the shared RuntimeManager
-        store: Store[dict[str, Any]] = Store(
-            hass,
-            STORAGE_VERSION,
-            RUNTIME_STORAGE_FILE.format(entry_id=entry.entry_id),
-        )
-        runtime_manager = RuntimeManager(store)
+        runtime_manager = RuntimeManager(_runtime_store(hass, entry))
         await runtime_manager.load()
 
         # 3) The coordinator holds the hood's state; the first refresh fetches it
         coordinator = ThermexCoordinator(hass, entry, hub, runtime_manager)
         await coordinator.async_config_entry_first_refresh()
         coordinator.delayed_off.restore()
+        async_stop_watching(hass, entry.entry_id)
         OfflineIssue(hass, entry, hub).start()
 
         # 4) Share everything with the platforms
@@ -159,6 +162,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
 
         # 5) Forward setup to all platforms (the options flow reloads the entry itself)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except ConfigEntryNotReady:
+        async_watch_unreachable(hass, entry, host)  # logged in, but no state
+        await hub.close()
+        raise
     except BaseException:
         await hub.close()
         raise
@@ -177,3 +184,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> 
         await runtime_manager.save()
         await entry.runtime_data.hub.close()
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> None:
+    """Clean up after a deleted entry.
+
+    The stored filter time is named after the entry id, which a re-added hood does not
+    get back, so the file would only be left behind.
+    """
+    async_stop_watching(hass, entry.entry_id)
+    await _runtime_store(hass, entry).async_remove()
