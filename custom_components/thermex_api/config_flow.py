@@ -21,7 +21,6 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-from homeassistant.helpers.typing import UNDEFINED
 
 from .const import (
     DEFAULT_ALERT_DAYS,
@@ -255,7 +254,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         new_data.pop(CONF_MAC, None)
                     return self.async_update_reload_and_abort(
                         entry,
-                        title=host if entry.title == entry.data["host"] else UNDEFINED,
+                        title=host if entry.title == entry.data["host"] else entry.title,
                         data=new_data,
                     )
 

@@ -14,6 +14,11 @@ from homeassistant.components.light.const import ColorMode
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import (
+    ExtraStoredData,
+    RestoredExtraData,
+    RestoreEntity,
+)
 from homeassistant.util.color import color_hs_to_RGB, color_RGB_to_hs
 
 from .const import (
@@ -85,7 +90,7 @@ def _clamp_brightness(brightness: int) -> int:
     return max(MIN_BRIGHTNESS, min(MAX_BRIGHTNESS, brightness))
 
 
-class ThermexLightBase(ThermexEntity, LightEntity):
+class ThermexLightBase(ThermexEntity, LightEntity, RestoreEntity):
     """Base class for Thermex light entities with common functionality."""
 
     def __init__(self, coordinator: ThermexCoordinator, unique_id_suffix: str, translation_key: str):
@@ -112,6 +117,26 @@ class ThermexLightBase(ThermexEntity, LightEntity):
         if section and section.on and section.brightness > 0:
             return _clamp_brightness(_to_ha_brightness(section.brightness))
         return self._last_brightness
+
+    async def async_added_to_hass(self) -> None:
+        """Bring back what was remembered before a restart or reload."""
+        await super().async_added_to_hass()
+        if last := await self.async_get_last_extra_data():
+            self._restore(last.as_dict())
+            self._remember()  # what the hood reports right now wins
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData:
+        """What to keep: the state attributes are empty while the light is off."""
+        return RestoredExtraData(self._memory())
+
+    def _memory(self) -> dict[str, Any]:
+        return {"brightness": self._last_brightness}
+
+    def _restore(self, stored: dict[str, Any]) -> None:
+        brightness = stored.get("brightness")
+        if isinstance(brightness, int) and 0 < brightness <= MAX_BRIGHTNESS:
+            self._last_brightness = brightness
 
     def _remember(self) -> None:
         """Keep what the hood forgets while the light is off."""
@@ -171,6 +196,15 @@ class ThermexDecoLight(ThermexLightBase):
     @property
     def hs_color(self) -> tuple[float, float]:
         return self._hs_color
+
+    def _memory(self) -> dict[str, Any]:
+        return {**super()._memory(), "hs_color": list(self._hs_color)}
+
+    def _restore(self, stored: dict[str, Any]) -> None:
+        super()._restore(stored)
+        match stored.get("hs_color"):
+            case [int() | float() as hue, int() | float() as saturation]:
+                self._hs_color = (hue, saturation)
 
     def _remember(self) -> None:
         """Keep the last real colour: the hood reports 0,0,0 while it is off."""

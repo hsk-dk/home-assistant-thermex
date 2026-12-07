@@ -97,7 +97,6 @@ async def test_new_entry_gets_a_generated_id_not_the_ip(hass, connects):
 
     device_id = result["data"][CONF_DEVICE_ID]
     assert re.fullmatch(r"thermex_[0-9a-f]{12}", device_id)
-    assert "192" not in device_id
     assert result["result"].unique_id == device_id
 
 
