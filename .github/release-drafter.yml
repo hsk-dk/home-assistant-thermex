@@ -6,7 +6,6 @@ categories:
   - title: '🛠 Breaking Changes'
     labels:
       - 'breaking-change'
-      - 'major'
   - title: '🚀 Features'
     labels:
       - 'feature'
@@ -39,14 +38,15 @@ categories:
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 change-title-escapes: '\<*_&'
 
+# The labels `major` and `minor` are not used here on purpose: Dependabot puts
+# them on its own pull requests (a major bump of an Action is not a major
+# release of the integration), and dependabot.yml cannot turn that off
 version-resolver:
   major:
     labels:
-      - 'major'
       - 'breaking-change'
   minor:
     labels:
-      - 'minor'
       - 'feature'
       - 'enhancement'
   patch:

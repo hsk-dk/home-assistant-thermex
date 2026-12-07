@@ -19,7 +19,7 @@
 
 | Category | Labels | Use For |
 |----------|--------|---------|
-| 🛠 Breaking | `breaking-change`, `major` | API changes, breaking compatibility |
+| 🛠 Breaking | `breaking-change` | API changes, breaking compatibility |
 | 🚀 Features | `feature`, `enhancement`, `feat` | New functionality |
 | 🐛 Bug Fixes | `fix`, `bugfix`, `bug` | Fixing broken functionality |
 | 🧰 Maintenance | `chore`, `dependencies`, `maintenance` | Code maintenance, updates |
