@@ -224,7 +224,7 @@ See [tests/README.md](tests/README.md) for detailed testing documentation.
 The project uses GitHub Actions for automated testing:
 - **Tests**: Run on every push and PR
 - **Coverage**: Automatic coverage reports on PRs
-- **Code Validation**: Ruff (must pass), mypy (advisory), Hassfest and HACS validation
+- **Code Validation**: Ruff, mypy (against the latest Home Assistant), Hassfest and HACS validation
 
 ---
 
