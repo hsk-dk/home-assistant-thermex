@@ -55,6 +55,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **The fan's attributes** (`runtime_hours`, `delayed_off_remaining` and so on) change while the fan runs (the running time moves every 36 seconds), so the fan's state changes regularly. In an automation that triggers on the fan, use `to:` or an `attribute:`, or it fires all the time.
 - **The delayed turn-off** survives a reload or restart of Home Assistant, but only if the fan is still running when Home Assistant is back; one that came due while Home Assistant was down is dropped, and the fan is left as it is. If the hood cannot be reached when the time comes, the turn-off is tried three times, 30 seconds apart.
 - **A delayed turn-off is cancelled** when the fan is turned off by other means (remote, app).
+- **While the hood is offline** the `reset_runtime` and `cancel_delayed_off` actions still work; `start_delayed_off` gives an error.
 
 ### Services Available
 - `thermex_api.reset_runtime`: Reset filter runtime counter (also available as button entity)

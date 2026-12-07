@@ -3,7 +3,7 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from aiohttp import WSMsgType, web
@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import State
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -226,8 +227,6 @@ async def test_delayed_turn_off_shows_a_timer_and_can_be_cancelled(hass, entry, 
 
 
 async def test_delayed_turn_off_needs_a_running_fan(hass, entry):
-    from homeassistant.exceptions import ServiceValidationError
-
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN, "start_delayed_off", {"entity_id": entity_id(hass, "fan", "fan")}, blocking=True
@@ -603,8 +602,6 @@ async def test_the_cancel_button_stops_a_delayed_turn_off(hass, entry, hood):
 
 
 async def test_the_reset_button_needs_two_presses(hass, entry, hood):
-    from homeassistant.exceptions import ServiceValidationError
-
     button = entity_id(hass, "button", "reset_runtime")
     days = entity_id(hass, "sensor", "days_since_reset")
     assert hass.states.get(days).state == "unknown"
@@ -926,3 +923,110 @@ async def test_unusable_stored_light_values_are_ignored(hass, hood, enable_custo
     assert deco["decolightbrightness"] == 80  # the defaults: 80 % white
     assert (deco["decolightr"], deco["decolightg"], deco["decolightb"]) == (255, 255, 255)
     await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+# --- Panel findings: hang-ups, dead sockets, offline actions --------------------------------
+
+
+async def hanging_up_server(delay: float):
+    """A hood that accepts the login and then closes the connection."""
+    async def hang_up(request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        async for msg in ws:
+            if msg.type == WSMsgType.TEXT and json.loads(msg.data)["Request"] == "Authenticate":
+                await ws.send_json({"Response": "Authenticate", "Status": 200})
+                if delay:
+                    await asyncio.sleep(delay)
+                await ws.close()
+        return ws
+
+    app = web.Application()
+    app.router.add_get("/api", hang_up)
+    server = TestServer(app)
+    await server.start_server()
+    return server
+
+
+@pytest.mark.parametrize("delay", [0, 0.002, 0.05])
+async def test_setup_ends_whenever_the_hood_hangs_up(
+    hass, socket_enabled, enable_custom_integrations, delay
+):
+    server = await hanging_up_server(delay)
+    config_entry = unreachable_entry(hass)
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", server.port):
+        await asyncio.wait_for(hass.config_entries.async_setup(config_entry.entry_id), timeout=8)
+
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await server.close()
+
+
+async def test_closing_a_dead_socket_leaves_its_replacement_alone(hass):
+    hub = ThermexHub(hass, "127.0.0.1", PASSWORD, "dead")
+    replacement = MagicMock(closed=False)
+
+    async def slow_close():
+        hub._ws = replacement  # the receive loop reconnected while we waited
+
+    hub._ws = MagicMock(close=slow_close)
+
+    await hub._close_connection()
+
+    assert hub._ws is replacement
+
+
+async def go_offline(hass, hood):
+    patcher = patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1)
+    patcher.start()
+    for ws in list(hood.sockets):
+        await ws.close()
+    await settle(hass, 0.5)
+    return patcher
+
+
+async def test_reset_and_cancel_work_while_the_hood_is_offline(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(DOMAIN, "start_delayed_off", {"entity_id": fan_id}, blocking=True)
+    runtime = entry.runtime_data.runtime_manager
+    patcher = await go_offline(hass, hood)
+    try:
+        assert hass.states.get(fan_id).state == STATE_UNAVAILABLE
+        before = runtime.get_last_reset()
+
+        await hass.services.async_call(DOMAIN, "cancel_delayed_off", {"entity_id": fan_id}, blocking=True)
+        await hass.services.async_call(DOMAIN, "reset_runtime", {"entity_id": fan_id}, blocking=True)
+
+        assert not entry.runtime_data.coordinator.delayed_off.active
+        assert runtime.get_last_reset() != before
+        with pytest.raises(HomeAssistantError) as err:
+            await hass.services.async_call(DOMAIN, "start_delayed_off", {"entity_id": fan_id}, blocking=True)
+        assert err.value.translation_key == "cannot_connect"
+    finally:
+        patcher.stop()
+
+
+@pytest.mark.parametrize("target", ["device", "all"])
+async def test_actions_accept_a_device_or_all(hass, entry, target):
+    device_id = er.async_get(hass).async_get(entity_id(hass, "fan", "fan")).device_id
+    data = {"device_id": device_id} if target == "device" else {"entity_id": "all"}
+    before = entry.runtime_data.runtime_manager.get_last_reset()
+
+    await hass.services.async_call(DOMAIN, "reset_runtime", data, blocking=True)
+
+    assert entry.runtime_data.runtime_manager.get_last_reset() != before
+
+
+async def test_an_action_aimed_at_nothing_of_ours_is_an_error(hass, entry):
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "reset_runtime", {"entity_id": "fan.other"}, blocking=True)
+
+
+async def test_an_action_for_an_entry_that_is_not_loaded_is_an_error(hass, entry):
+    fan_id = entity_id(hass, "fan", "fan")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "reset_runtime", {"entity_id": fan_id}, blocking=True)

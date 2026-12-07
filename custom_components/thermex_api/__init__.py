@@ -1,14 +1,25 @@
 # File: __init__.py
 """Thermex API integration."""
 import logging
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.components.fan import DOMAIN as FAN_DOMAIN
-from homeassistant.const import CONF_DEVICE_ID, EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import Event, HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    CONF_DEVICE_ID,
+    ENTITY_MATCH_ALL,
+    EVENT_HOMEASSISTANT_STOP,
+)
+from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 from homeassistant.helpers.event import async_track_time_interval
@@ -37,28 +48,77 @@ PLATFORMS = ["light", "fan", "sensor", "binary_sensor", "button"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-# action name -> (method on the fan entity, schema of the action's own fields)
-FAN_ACTIONS: dict[str, tuple[str, dict[Any, Any] | None]] = {
-    "reset_runtime": ("async_reset", None),
-    "start_delayed_off": ("start_delayed_off", {
+def _cannot_connect(host: str) -> HomeAssistantError:
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="cannot_connect",
+        translation_placeholders={"host": host},
+    )
+
+
+async def _reset_runtime(coordinator: ThermexCoordinator, data: Mapping[str, Any]) -> None:
+    await coordinator.async_reset_runtime()
+
+
+async def _start_delayed_off(coordinator: ThermexCoordinator, data: Mapping[str, Any]) -> None:
+    if not coordinator.hub.available:
+        raise _cannot_connect(coordinator.hub.host)
+    await coordinator.delayed_off.async_start(data.get("minutes"))
+
+
+async def _cancel_delayed_off(coordinator: ThermexCoordinator, data: Mapping[str, Any]) -> None:
+    await coordinator.delayed_off.async_cancel()
+
+
+type ActionHandler = Callable[[ThermexCoordinator, Mapping[str, Any]], Awaitable[None]]
+
+# action name -> (what it does with one hood, schema of the action's own fields)
+FAN_ACTIONS: dict[str, tuple[ActionHandler, dict[Any, Any]]] = {
+    "reset_runtime": (_reset_runtime, {}),
+    "start_delayed_off": (_start_delayed_off, {
         vol.Optional("minutes"): vol.All(
             vol.Coerce(int), vol.Range(min=MIN_DELAYED_OFF_MINUTES, max=MAX_DELAYED_OFF_MINUTES)
         ),
     }),
-    "cancel_delayed_off": ("cancel_delayed_off", None),
+    "cancel_delayed_off": (_cancel_delayed_off, {}),
 }
 
 
+async def _targeted_entries(hass: HomeAssistant, call: ServiceCall) -> list[ThermexConfigEntry]:
+    """The hoods an action is aimed at, through an entity, device, area or label."""
+    if call.data.get(ATTR_ENTITY_ID) == ENTITY_MATCH_ALL:
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    else:
+        entries = [
+            entry
+            for entry_id in await service.async_extract_config_entry_ids(call)
+            if (entry := hass.config_entries.async_get_entry(entry_id))
+            and entry.domain == DOMAIN
+        ]
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="fan_entity_not_found"
+        )
+    return entries
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions once, so they exist even before an entry is loaded."""
-    for name, (method, schema) in FAN_ACTIONS.items():
-        service.async_register_platform_entity_service(
-            hass,
-            DOMAIN,
-            name,
-            entity_domain=FAN_DOMAIN,
-            schema=schema,
-            func=method,
+    """Register the actions once, so they exist even before an entry is loaded.
+
+    Not as entity actions: Home Assistant silently skips unavailable entities, and
+    resetting the filter time or cancelling a timer needs no connection to the hood.
+    """
+
+    async def _handle(call: ServiceCall) -> None:
+        action = FAN_ACTIONS[call.service][0]
+        for entry in await _targeted_entries(hass, call):
+            if entry.state is not ConfigEntryState.LOADED:
+                raise _cannot_connect(entry.data["host"])
+            await action(entry.runtime_data.coordinator, call.data)
+
+    for name, (_action, fields) in FAN_ACTIONS.items():
+        hass.services.async_register(
+            DOMAIN, name, _handle, schema=cv.make_entity_service_schema(fields)
         )
     return True
 

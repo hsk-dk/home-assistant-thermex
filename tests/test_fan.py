@@ -144,27 +144,7 @@ class TestCommands:
         assert fan.is_on is False
 
 
-class TestActions:
-    @pytest.mark.asyncio
-    async def test_reset_runtime(self, fan, coordinator):
-        await fan.async_reset()
-
-        coordinator.async_reset_runtime.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_start_and_cancel_delayed_off(self, fan, delayed_off):
-        await fan.start_delayed_off()
-        await fan.cancel_delayed_off()
-
-        delayed_off.async_start.assert_awaited_once_with(None)
-        delayed_off.async_cancel.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_start_delayed_off_passes_the_minutes_on(self, fan, delayed_off):
-        await fan.start_delayed_off(minutes=7)
-
-        delayed_off.async_start.assert_awaited_once_with(7)
-
+class TestTimerListener:
     @pytest.mark.asyncio
     async def test_follows_the_delayed_off_timer(self, fan, delayed_off, mock_hass):
         from unittest.mock import patch

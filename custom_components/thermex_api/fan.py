@@ -145,14 +145,3 @@ class ThermexFan(ThermexEntity, FanEntity):
         # Cancel the timer only once the hood has accepted the command
         await self.async_set_preset_mode("off")
         await self._delayed_off.async_cancel()
-
-    # Entity actions (see __init__.FAN_ACTIONS)
-
-    async def async_reset(self, **kwargs: Any) -> None:
-        await self.coordinator.async_reset_runtime()
-
-    async def start_delayed_off(self, minutes: int | None = None) -> None:
-        await self._delayed_off.async_start(minutes)
-
-    async def cancel_delayed_off(self) -> None:
-        await self._delayed_off.async_cancel()

@@ -1,4 +1,5 @@
 """The delayed turn-off: persisted, resumed after reloads, cancelled when the fan stops."""
+import asyncio
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -304,3 +305,29 @@ async def test_a_timer_started_while_the_old_one_is_firing_survives(
     assert runtime.get_delayed_off() == manager.scheduled_time
     assert len(timers) == 2  # the new turn-off and countdown, no retry of the old one
     timers[0][2].assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_two_starts_at_once_arm_only_one_timer(manager, runtime, timers):
+    async def slow_save(_data):
+        await asyncio.sleep(0)
+
+    runtime._store.async_save = AsyncMock(side_effect=slow_save)
+
+    await asyncio.gather(manager.async_start(5), manager.async_start(30))
+    await manager.async_cancel()
+
+    assert not manager.active
+    assert all(cancel.called for _delay, _action, cancel in timers)
+
+
+@pytest.mark.asyncio
+async def test_an_off_while_the_timer_is_being_started_cancels_it(manager, runtime, timers, mock_hass):
+    async def save_while_the_fan_stops(_data):
+        manager.cancel_soon()
+
+    runtime._store.async_save = AsyncMock(side_effect=save_while_the_fan_stops)
+
+    await manager.async_start(5)
+
+    mock_hass.async_create_task.assert_called_once()
