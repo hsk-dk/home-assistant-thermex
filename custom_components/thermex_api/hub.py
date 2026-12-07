@@ -82,6 +82,7 @@ class ThermexHub:
 
         self._connection_state: str = "disconnected"
         self.last_status: dict[str, Any] | None = None
+        self.state_fresh = False  # a full Status has arrived on the current connection
         self.last_error: str | None = None
         self.recent_messages: collections.deque[Any] = collections.deque(maxlen=10)
         self._connected_at = 0.0
@@ -334,6 +335,7 @@ class ThermexHub:
             await ws.close()
             raise ConnectionError("Hub is closing")
         self._ws = ws
+        self.state_fresh = False
         self._connected_at = asyncio.get_event_loop().time()
         self._set_connection_state("connected")
 
@@ -407,6 +409,8 @@ class ThermexHub:
                                 data = payload.get("Data", {}) or {}
                                 if isinstance(data, Mapping):
                                     _LOGGER.debug("Status update dispatch: %s", data)
+                                    if data:
+                                        self.state_fresh = True
                                     async_dispatcher_send(self._hass, self.signal, data)
 
                         elif "Notify" in payload:
@@ -581,8 +585,23 @@ class ThermexHub:
         if self._closing:
             raise ConnectionError("Hub is closing")
         lock = self._request_locks.setdefault(request.lower(), asyncio.Lock())
-        async with lock:
-            return await self._send_request(request, body, resend_if_lost)
+        await lock.acquire()
+        task = asyncio.ensure_future(self._send_request(request, body, resend_if_lost))
+
+        def _finished(done: asyncio.Future[dict[str, Any]]) -> None:
+            lock.release()
+            if not done.cancelled():
+                done.exception()  # mark as seen: the caller may be gone
+
+        task.add_done_callback(_finished)
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # Answers are matched by name only. Once sent, the request is seen through,
+            # or the next one of its type would be given this one's answer
+            if request.lower() not in self._pending:
+                task.cancel()
+            raise
 
     async def _send_request(
         self, request: str, body: dict[str, Any], resend_if_lost: bool = True

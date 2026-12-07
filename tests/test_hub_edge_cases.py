@@ -522,3 +522,42 @@ async def test_status_data_that_is_not_a_mapping_is_not_dispatched(hub, data):
 
     dispatched = [c.args[2] for c in send.call_args_list if len(c.args) == 3]
     assert dispatched == [{"a": 1}]
+
+
+async def test_a_cancelled_command_does_not_leave_its_answer_to_the_next_one(hub):
+    hub._ws = MagicMock(closed=False, send_json=AsyncMock())
+    first = asyncio.ensure_future(hub.send_request("Update", {"Fan": {}}))
+    await asyncio.sleep(0.01)
+    first.cancel()  # a script in restart mode starts over
+    second = asyncio.ensure_future(hub.send_request("Update", {"Light": {}}))
+    await asyncio.sleep(0.01)
+    assert hub._ws.send_json.await_count == 1  # the second waits its turn
+
+    hub._pending.pop("update").set_result({"Status": 400})  # the answer to the first
+    await asyncio.sleep(0.01)
+    hub._pending.pop("update").set_result({"Status": 200})
+
+    assert await second == {"Status": 200}
+    with pytest.raises(asyncio.CancelledError):
+        await first
+
+
+async def test_a_command_cancelled_before_it_was_sent_is_never_sent(hub):
+    connected = asyncio.Event()
+
+    async def slow_reconnect():
+        await connected.wait()
+
+    hub._ensure_connected = slow_reconnect
+    hub._ws = MagicMock(closed=False, send_json=AsyncMock())
+    task = asyncio.ensure_future(hub.send_request("Update", {"Fan": {}}))
+    await asyncio.sleep(0.01)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    connected.set()
+    await asyncio.sleep(0.01)
+
+    hub._ws.send_json.assert_not_awaited()
+    assert not hub._request_locks["update"].locked()

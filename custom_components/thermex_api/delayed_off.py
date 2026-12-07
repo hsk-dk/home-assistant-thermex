@@ -99,7 +99,8 @@ class DelayedOffManager:
             await self._start(minutes)
 
     async def _start(self, minutes: int | None) -> None:
-        await self._cancel()
+        # Only the timers: cancelling first would show "no timer" for a moment
+        self._cancel_timers()
 
         delay = self.delay_minutes if minutes is None else minutes
         scheduled = dt_util.now() + timedelta(minutes=delay)
@@ -110,9 +111,9 @@ class DelayedOffManager:
         )
         # Remember it, so a reload or restart does not silently drop the timer
         self._runtime_manager.set_delayed_off(scheduled)
-        await self._runtime_manager.save()
         self._arm(scheduled)
         self._notify()
+        await self._runtime_manager.save()
 
     async def async_cancel(self) -> None:
         """Cancel the timer."""
