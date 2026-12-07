@@ -3,16 +3,87 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
+from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later
+from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, OFFLINE_ISSUE_DELAY
 
 if TYPE_CHECKING:
     from .data import ThermexConfigEntry
     from .hub import ThermexHub
+
+# entry id -> (address, stop callbacks) of a hood that setup has not been able to reach
+_UNREACHABLE: HassKey[dict[str, tuple[str, list[CALLBACK_TYPE]]]] = HassKey(f"{DOMAIN}_unreachable")
+
+
+def _issue_id(entry_id: str) -> str:
+    return f"hood_offline_{entry_id}"
+
+
+@callback
+def _create_issue(hass: HomeAssistant, entry_id: str, host: str) -> None:
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry_id),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="hood_offline",
+        translation_placeholders={"host": host},
+    )
+
+
+@callback
+def async_watch_unreachable(hass: HomeAssistant, entry: ConfigEntry, host: str) -> None:
+    """Setup could not reach the hood: raise the repair issue if that lasts.
+
+    `OfflineIssue` only exists once an entry is loaded. This watch lives outside the
+    entry, so the clock keeps running while Home Assistant retries the setup.
+    """
+    watches = hass.data.setdefault(_UNREACHABLE, {})
+    if entry.entry_id in watches:
+        if watches[entry.entry_id][0] == host:
+            return
+        async_stop_watching(hass, entry.entry_id)  # reconfigured to another address
+
+    @callback
+    def _raise(_now: object) -> None:
+        _create_issue(hass, entry.entry_id, host)
+
+    @callback
+    def _entry_changed(_change: ConfigEntryChange, changed: ConfigEntry) -> None:
+        # Disabling an entry that is waiting for a retry calls nothing in the integration
+        if changed.entry_id == entry.entry_id and changed.disabled_by:
+            async_stop_watching(hass, entry.entry_id)
+
+    watches[entry.entry_id] = (
+        host,
+        [
+            async_call_later(
+                hass, OFFLINE_ISSUE_DELAY, HassJob(_raise, cancel_on_shutdown=True)
+            ),
+            async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _entry_changed),
+        ],
+    )
+
+
+@callback
+def async_stop_watching(hass: HomeAssistant, entry_id: str) -> None:
+    """The hood was reached, or the entry is gone: forget it and remove the issue."""
+    watch = hass.data.get(_UNREACHABLE, {}).pop(entry_id, None)
+    if watch is None:
+        return
+    for stop in watch[1]:
+        stop()
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry_id))
 
 
 class OfflineIssue:
@@ -29,7 +100,8 @@ class OfflineIssue:
     def __init__(self, hass: HomeAssistant, entry: ThermexConfigEntry, hub: ThermexHub) -> None:
         self._hass = hass
         self._hub = hub
-        self._issue_id = f"hood_offline_{entry.entry_id}"
+        self._entry_id = entry.entry_id
+        self._issue_id = _issue_id(entry.entry_id)
         self._timer: CALLBACK_TYPE | None = None
         self._raised = False
         entry.async_on_unload(
@@ -60,15 +132,7 @@ class OfflineIssue:
         if self._hub.available or self._hub.auth_failed:
             return
         self._raised = True
-        ir.async_create_issue(
-            self._hass,
-            DOMAIN,
-            self._issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="hood_offline",
-            translation_placeholders={"host": self._hub.host},
-        )
+        _create_issue(self._hass, self._entry_id, self._hub.host)
 
     @callback
     def _clear(self) -> None:
