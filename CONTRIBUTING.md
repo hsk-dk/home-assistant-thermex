@@ -61,7 +61,7 @@ Proper labeling is crucial for automatic release note generation:
 
 ### Prerequisites
 
-- Python 3.13 (the version Home Assistant 2026.2 and newer runs on)
+- Python 3.14 for current Home Assistant (CI also tests Python 3.13, which gets the minimum version, 2026.2)
 - Home Assistant development environment
 - Access to Thermex hood with API enabled
 
