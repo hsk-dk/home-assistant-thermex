@@ -53,7 +53,8 @@
     "error": {
       "cannot_connect": "Verbindung nicht möglich. Prüfe die IP-Adresse, ob die API in der Thermex-App aktiviert ist und ob Home Assistant die Haube über Port 9999 erreichen kann.",
       "invalid_auth": "Ungültiges API-Passwort.",
-      "host_in_use": "Diese IP-Adresse wird bereits von einer anderen Thermex-Haube verwendet."
+      "host_in_use": "Diese IP-Adresse wird bereits von einer anderen Thermex-Haube verwendet.",
+      "invalid_host": "Gib eine IP-Adresse oder einen Hostnamen ohne http://, Port oder Pfad ein."
     },
     "abort": {
       "invalid_discovery": "Das Gerät hat eine Adresse gemeldet, die nicht zu einer Thermex-Haube gehören kann.",

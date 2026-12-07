@@ -53,7 +53,8 @@
     "error": {
       "cannot_connect": "No se puede conectar. Comprueba la IP, que la API esté activada en la app de Thermex y que Home Assistant pueda llegar a la campana por el puerto 9999.",
       "invalid_auth": "Contraseña de la API no válida.",
-      "host_in_use": "Esta dirección IP ya la usa otra campana Thermex."
+      "host_in_use": "Esta dirección IP ya la usa otra campana Thermex.",
+      "invalid_host": "Introduce una dirección IP o un nombre de host, sin http://, puerto ni ruta."
     },
     "abort": {
       "invalid_discovery": "El dispositivo anunció una dirección que no puede ser una campana Thermex.",
