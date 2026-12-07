@@ -236,6 +236,31 @@ async def test_switching_the_fan_off_elsewhere_cancels_the_timer(hass, entry, ho
     assert hass.states.get(fan_id).attributes["delayed_off_active"] is False
 
 
+async def test_a_fan_switched_off_while_disconnected_cancels_the_timer(hass, entry, hood):
+    """No "off" arrives then: the status after the reconnect is all there is to go by."""
+    fan_id = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(DOMAIN, "start_delayed_off", {"entity_id": fan_id}, blocking=True)
+
+    hood.state["Fan"].update({"fanonoff": 0, "fanspeed": 0})  # on the remote, unheard
+    with patch("custom_components.thermex_api.hub.MIN_CONNECTION_LIFETIME_PAUSE", 0):
+        for ws in list(hood.sockets):
+            await ws.close()
+        await settle(hass, 0.3)
+
+    for _ in range(60):
+        await asyncio.sleep(0.25)
+        await hass.async_block_till_done()
+        if hass.states.get(fan_id).state == STATE_OFF:
+            break
+    await settle(hass)
+
+    assert hass.states.get(fan_id).state == STATE_OFF
+    assert hass.states.get(fan_id).attributes["delayed_off_active"] is False
+    assert entry.runtime_data.runtime_manager.get_delayed_off() is None
+
+
 async def test_runtime_is_counted_and_reset_while_running(hass, entry, hood):
     fan_id = entity_id(hass, "fan", "fan")
     await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
