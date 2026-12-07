@@ -11,21 +11,22 @@
 ### Pre-release
 1. Go to **Actions** → **Create Release**
 2. Enter tag with a suffix: `v3.5.0-rc1` (letters and digits only after the dash)
-3. Check **Pre-release** ✓ and uncheck **Use draft**
-4. Paste your own release notes
-5. Click **Run workflow**
+3. Paste your own release notes, or leave empty for generated ones
+4. Click **Run workflow**
 
-## 🏷️ Labels for PRs
+## 🏷️ PR titles
 
-| Category | Labels | Use For |
-|----------|--------|---------|
-| 🛠 Breaking | `breaking-change` | API changes, breaking compatibility |
-| 🚀 Features | `feature`, `enhancement`, `feat` | New functionality |
-| 🐛 Bug Fixes | `fix`, `bugfix`, `bug` | Fixing broken functionality |
-| 🧰 Maintenance | `chore`, `dependencies`, `maintenance` | Code maintenance, updates |
-| 📚 Documentation | `documentation`, `docs` | Documentation changes |
-| ⚡ Performance | `performance`, `perf` | Performance improvements |
-| 🔒 Security | `security` | Security-related changes |
+The release notes list PR titles, grouped by the type they start with (or by label).
+
+| Category | Title starts with | Or label |
+|----------|-------------------|----------|
+| 🛠 Breaking | `feat!:`, `fix!:` | `breaking-change` |
+| 🚀 Features | `feat:` | `feature`, `enhancement` |
+| 🔒 Security | `security:` | `security` |
+| 🐛 Bug Fixes | `fix:` | `bug` |
+| ⚡ Performance | `perf:` | `performance` |
+| 📚 Documentation | `docs:` | `documentation` |
+| 🧰 Maintenance | `chore:`, `ci:`, `refactor:`, `test:` | `chore`, `dependencies` |
 
 ## 🌿 Branch Naming
 
@@ -59,10 +60,9 @@ Add label `skip-changelog` to exclude from release notes.
 
 | Issue | Solution |
 |-------|----------|
-| Tag already exists | Delete tag: `git tag -d v3.4.1 && git push origin :refs/tags/v3.4.1` |
-| No draft release | Check PR has proper labels |
-| Changes not in notes | Verify labels on merged PR |
-| Wrong version bump | Check version resolver labels |
+| Release run failed | Start a **new** run with the same tag (not "Re-run jobs") |
+| Tag already exists | If never released: `git push origin :refs/tags/v3.4.1` |
+| Wrong category or missing | Check the PR's title and labels |
 
 ## 📖 Full Documentation
 

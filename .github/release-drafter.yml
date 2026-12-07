@@ -2,146 +2,110 @@ name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 version-template: '$MAJOR.$MINOR.$PATCH'
 
+# A pull request is sorted by its title (`fix: ...`, `feat: ...`) or by a label.
+# The first matching category wins.
 categories:
   - title: '🛠 Breaking Changes'
-    labels:
-      - 'breaking-change'
+    exclusive: true
+    semver-increment: major
+    when:
+      - conventional:
+          breaking: true
+      - labels: ['breaking-change']
   - title: '🚀 Features'
-    labels:
-      - 'feature'
-      - 'enhancement'
-      - 'feat'
-      - 'feature request'
-  - title: '🐛 Bug Fixes'
-    labels:
-      - 'fix'
-      - 'bugfix'
-      - 'bug'
-  - title: '🧰 Maintenance'
-    labels:
-      - 'chore'
-      - 'dependencies'
-      - 'maintenance'
-      - 'refactor'
-  - title: '📚 Documentation'
-    labels:
-      - 'documentation'
-      - 'docs'
-  - title: '⚡ Performance'
-    labels:
-      - 'performance'
-      - 'perf'
+    exclusive: true
+    semver-increment: minor
+    when:
+      - conventional:
+          types: [feat]
+      - labels: ['feature', 'enhancement', 'feature request']
   - title: '🔒 Security'
-    labels:
-      - 'security'
-
-change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
-change-title-escapes: '\<*_&'
+    exclusive: true
+    when:
+      - conventional:
+          types: [security]
+      - labels: ['security']
+  - title: '🐛 Bug Fixes'
+    exclusive: true
+    when:
+      - conventional:
+          types: [fix]
+      - labels: ['bug']
+  - title: '⚡ Performance'
+    exclusive: true
+    when:
+      - conventional:
+          types: [perf]
+      - labels: ['performance']
+  - title: '📚 Documentation'
+    exclusive: true
+    when:
+      - conventional:
+          types: [docs]
+      - labels: ['documentation']
+  - title: '🧰 Maintenance'
+    exclusive: true
+    when:
+      - conventional:
+          types: [chore, ci, build, refactor, test]
+      - labels: ['chore', 'dependencies', 'github_actions']
+  - type: pre-exclude
+    when:
+      labels: ['skip-changelog', 'duplicate', 'question', 'invalid', 'wontfix']
 
 # The labels `major` and `minor` are not used here on purpose: Dependabot puts
 # them on its own pull requests (a major bump of an Action is not a major
 # release of the integration), and dependabot.yml cannot turn that off
-version-resolver:
-  major:
-    labels:
-      - 'breaking-change'
-  minor:
-    labels:
-      - 'feature'
-      - 'enhancement'
-  patch:
-    labels:
-      - 'patch'
-      - 'fix'
-      - 'bugfix'
-      - 'chore'
-      - 'dependencies'
-      - 'maintenance'
-  default: patch
+
+change-template: '- $TITLE (#$NUMBER) @$AUTHOR'
+change-title-escapes: '\<*_&'
+
+# "fix: the thing" is listed as "the thing"
+replacers:
+  - target: change-title
+    search: '/^\w+(\([^)]*\))?!?:\s*/'
+    replace: ''
 
 template: |
   ## What's Changed
 
   $CHANGES
 
-  ## 📈 Statistics
-  
   **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
-  
-  ## 🏠 Home Assistant Integration
-  
-  To install or update this integration:
-  
-  1. **Marketplace / HACS (Recommended)**:
-     - Home Assistant 2026.11 and newer: go to Settings → Marketplace (Updates appear under Settings → Updates)
-     - Earlier versions: go to HACS → Integrations
-     - Search for "Thermex" and update
-  
-  2. **Manual Installation**:
-     - Download `thermex_api.zip` from this release
-     - Extract to `config/custom_components/thermex_api/`
-     - Restart Home Assistant
-  
-  ## 🔧 Configuration
-  
-  After installation, go to Settings → Devices & Services → Add Integration → Thermex to configure.
-  
-  ## 📝 Notes
-  
-  - This release requires Home Assistant Core 2026.2.0 or newer
-  - Please restart Home Assistant after updating
+
+  ## How to update
+
+  Update under Settings → Updates (or in HACS), then restart Home Assistant.
+  New installation: see the [README](https://github.com/$OWNER/$REPOSITORY#readme).
+
+  - Requires Home Assistant 2026.2.0 or newer
   - Make a backup before updating: a release can migrate your config entries, and a migrated entry cannot be downgraded
-  - Check the [documentation](https://github.com/$OWNER/$REPOSITORY#readme) for configuration details
-  
+
   ## Say thanks
 
   <a href="https://www.buymeacoffee.com/hskdk" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 41px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a>
 
-exclude-labels:
-  - 'skip-changelog'
-  - 'duplicate'
-  - 'question'
-  - 'invalid'
-  - 'wontfix'
-
-replacers:
-  # Clean up commit messages
-  - search: '/^(\w+)(\(.+\))?: (.+)$/'
-    replace: '$3'
-  # Remove conventional commit prefixes for cleaner display
-  - search: '/^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?: /'
-    replace: ''
-
 autolabeler:
-  - label: 'documentation'
-    files:
-      - '*.md'
-      - 'docs/**/*'
+  - labels: ['breaking-change']
+    title:
+      - '/^\w+(\([^)]*\))?!:/'
+  - labels: ['feature']
     branch:
-      - '/docs?\/.+/'
+      - '/^feat(ure)?\//'
     title:
-      - '/docs?/i'
-  - label: 'bug'
+      - '/^feat(\([^)]*\))?!?:/i'
+  - labels: ['bug']
     branch:
-      - '/fix\/.+/'
+      - '/^(bug)?fix\//'
     title:
-      - '/fix/i'
-      - '/bug/i'
-  - label: 'feature'
+      - '/^fix(\([^)]*\))?!?:/i'
+  - labels: ['documentation']
     branch:
-      - '/feature\/.+/'
+      - '/^docs?\//'
     title:
-      - '/feat/i'
-      - '/feature/i'
-  - label: 'chore'
+      - '/^docs(\([^)]*\))?!?:/i'
+  - labels: ['chore']
     branch:
-      - '/chore\/.+/'
+      - '/^chore\//'
     title:
-      - '/chore/i'
-  - label: 'dependencies'
-    files:
-      - 'requirements.txt'
-      - 'custom_components/thermex_api/manifest.json'
-    title:
-      - '/bump/i'
-      - '/update.*dependency/i'
+      - '/^(chore|ci|build|refactor|test)(\([^)]*\))?!?:/i'

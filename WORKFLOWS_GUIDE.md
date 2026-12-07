@@ -1,472 +1,85 @@
 # GitHub Workflows Guide
 
-This guide explains how to use the GitHub workflows in this repository for release management, including how to properly tag issues and pull requests to ensure they appear correctly in release notes.
+How releases are made in this repository, and what ends up in the release notes.
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Workflows](#workflows)
-  - [Release Drafter](#release-drafter)
-  - [Create Release](#create-release)
-  - [Pre-releases](#pre-releases)
-- [Issue and Pull Request Labeling](#issue-and-pull-request-labeling)
-- [Release Process](#release-process)
-- [Best Practices](#best-practices)
+- [Release Drafter](#release-drafter)
+- [Pull request titles and labels](#pull-request-titles-and-labels)
+- [Create Release](#create-release)
 - [Troubleshooting](#troubleshooting)
 
-## Overview
+## Release Drafter
 
-This repository uses automated workflows to manage releases and generate release notes. The system consists of two workflows:
+`.github/workflows/release-drafter.yml`, configured by `.github/release-drafter.yml`:
 
-1. **Release Drafter** - Automatically creates and updates draft releases
-2. **Create Release** - Publishes releases, including pre-releases (alpha, beta and release candidates)
+- On a push to `main` it updates the draft release: merged pull requests by category, and the next version number.
+- On a pull request from this repository it adds a label based on the title or branch name. A pull request from a fork is labelled by hand if needed.
 
-## Workflows
+## Pull request titles and labels
 
-### Release Drafter
+The release notes list each pull request by its title, with the type prefix removed. Write titles for users.
 
-**Triggers:** Automatically runs on:
-- Push to `main` or `master` branch
-- Pull request events (opened, reopened, synchronize)
+The category comes from the title or from a label. The first match in this table wins.
 
-**What it does:**
-- Creates or updates a draft release
-- Categorizes changes based on labels
-- Generates release notes automatically
-- Updates version numbers based on labels
+| Title starts with | Or has label | Category | Version |
+|---|---|---|---|
+| `type!:` | `breaking-change` | 🛠 Breaking Changes | major |
+| `feat:` | `feature`, `enhancement`, `feature request` | 🚀 Features | minor |
+| `security:` | `security` | 🔒 Security | patch |
+| `fix:` | `bug` | 🐛 Bug Fixes | patch |
+| `perf:` | `performance` | ⚡ Performance | patch |
+| `docs:` | `documentation` | 📚 Documentation | patch |
+| `chore:`, `ci:`, `build:`, `refactor:`, `test:` | `chore`, `dependencies`, `github_actions` | 🧰 Maintenance | patch |
 
-**Output:** A draft release with formatted release notes including:
-- Categorized list of changes
-- Installation instructions
-- Configuration guidance
-- Compatibility information
+Left out of the notes: `skip-changelog`, `duplicate`, `question`, `invalid`, `wontfix`.
 
-### Create Release
+The labels `major` and `minor` are ignored, because Dependabot puts them on its own pull requests.
 
-**Trigger:** Manual workflow dispatch
+Labels added automatically:
 
-**Inputs:**
-- `tag` (required): Release tag (e.g., `v3.4.1`, or `v3.5.0-rc1` for a pre-release; the suffix may not contain dots)
-- `release_notes` (optional): Custom release notes (overrides draft if provided)
-- `use_draft` (optional, default: true): Use existing draft release notes
-- `prerelease` (optional, default: false): Mark as pre-release
-- `cleanup_old_drafts` (optional, default: false): Delete the other draft releases afterwards
+| Title or branch | Label |
+|---|---|
+| `type!:` | `breaking-change` |
+| `feat:`, `feature/...`, `feat/...` | `feature` |
+| `fix:`, `fix/...`, `bugfix/...` | `bug` |
+| `docs:`, `docs/...`, `doc/...` | `documentation` |
+| `chore:` (also `ci:`, `build:`, `refactor:`, `test:`), `chore/...` | `chore` |
 
-**What it does:**
-1. Validates tag format
-2. Updates `manifest.json` version
-3. Creates ZIP archive
-4. Commits version changes
-5. Creates git tag
-6. Publishes release (using draft notes or custom notes)
-7. Cleans up old draft releases (only if `cleanup_old_drafts` is ticked)
+## Create Release
 
-**Check the draft before using it.** `use_draft` publishes the newest draft release as it is. The draft is generated from PR labels and does not know about things users must be told before updating (breaking changes, migrations). For releases with such changes, write the notes yourself and pass them in `release_notes`.
+Run it by hand: **Actions → Create Release → Run workflow**, on `main`.
 
-**Process Flow:**
-```mermaid
-graph TD
-    A[Start Workflow] --> B[Validate Tag]
-    B --> C[Find Draft Release]
-    C --> D{Use Draft?}
-    D -->|Yes + Draft Exists| E[Use Draft Notes]
-    D -->|No or No Draft| F[Use Custom/Auto Notes]
-    E --> G[Update Manifest]
-    F --> G
-    G --> H[Create ZIP]
-    H --> I[Commit & Tag]
-    I --> J{Draft Available?}
-    J -->|Yes| K[Update Draft Release]
-    J -->|No| L[Create New Release]
-    K --> M[Cleanup Old Drafts]
-    L --> M
-    M --> N[Complete]
-```
+| Input | Default | Meaning |
+|---|---|---|
+| `tag` | | `v3.8.0`. A suffix (`v3.8.0-rc1`, letters and digits only) makes a pre-release |
+| `release_notes` | empty | Your own notes, used instead of the draft |
+| `use_draft` | on | Use the newest draft release's notes |
+| `cleanup_old_drafts` | off | Delete the other drafts afterwards (stable releases only) |
+| `require_green_ci` | on | Release only code whose tests have passed |
+
+What it does, in order:
+
+1. Checks the tag format and, with `require_green_ci`, that both pytest jobs, `Code validation`, `Hassfest validation` and `validate-hacs` have passed. A commit that only bumps the version counts with its parent's tests.
+2. Sets the version in `manifest.json`, builds `thermex_api.zip`, commits the version to `main` and tags it.
+3. Creates the release as a draft, attaches the zip, and publishes it as the last step.
+
+**Check the draft before using it.** It is built from pull request titles and does not know what users must be told before updating (migrations, changed behaviour). Edit the draft, or pass `release_notes`.
 
 ### Pre-releases
 
-There is no separate pre-release workflow. Run **Create Release** with a pre-release tag and `prerelease` ticked (see [Pre-release Process](#2-pre-release-process)).
-
-## Issue and Pull Request Labeling
-
-Proper labeling is crucial for automatic categorization in release notes. Here's how to label issues and pull requests:
-
-### Categories and Labels
-
-#### 🛠 Breaking Changes
-**Labels:** `breaking-change` (`major` and `minor` are ignored: Dependabot sets them on its own PRs)
-**Use for:** Changes that break backward compatibility
-**Examples:**
-- Removing deprecated features
-- Changing API interfaces
-- Requiring configuration changes
-
-#### 🚀 Features
-**Labels:** `feature`, `enhancement`, `feat`, `feature request`
-**Use for:** New functionality or improvements
-**Examples:**
-- New sensors or entities
-- New configuration options
-- UI improvements
-
-#### 🐛 Bug Fixes
-**Labels:** `fix`, `bugfix`, `bug`
-**Use for:** Fixing broken functionality
-**Examples:**
-- Sensor not updating
-- Connection issues
-- Incorrect calculations
-
-#### 🧰 Maintenance
-**Labels:** `chore`, `dependencies`, `maintenance`, `refactor`
-**Use for:** Code maintenance and housekeeping
-**Examples:**
-- Code refactoring
-- Dependency updates
-- Build system improvements
-
-#### 📚 Documentation
-**Labels:** `documentation`, `docs`
-**Use for:** Documentation changes
-**Examples:**
-- README updates
-- Code comments
-- User guides
-
-#### ⚡ Performance
-**Labels:** `performance`, `perf`
-**Use for:** Performance improvements
-**Examples:**
-- Reducing API calls
-- Optimizing calculations
-- Memory usage improvements
-
-#### 🔒 Security
-**Labels:** `security`
-**Use for:** Security-related changes
-**Examples:**
-- Vulnerability fixes
-- Security improvements
-- Authentication updates
-
-### Auto-labeling Rules
-
-The system automatically applies labels based on:
-
-#### Branch Names
-- `fix/*` → `bug` label
-- `feature/*` → `feature` label
-- `chore/*` → `chore` label
-- `docs/*` → `documentation` label
-
-#### Title Keywords
-- Contains "fix", "bug" → `bug` label
-- Contains "feat", "feature" → `feature` label
-- Contains "chore" → `chore` label
-- Contains "docs" → `documentation` label
-
-#### File Changes
-- Changes to `*.md` files → `documentation` label
-- Changes to `requirements.txt` → `dependencies` label
-- Changes to `manifest.json` → `dependencies` label
-
-### Excluded Labels
-
-These labels will NOT appear in release notes:
-- `skip-changelog`
-- `duplicate`
-- `question`
-- `invalid`
-- `wontfix`
-
-## Release Process
-
-### 1. Regular Release Process
-
-#### Step 1: Development
-1. Create feature branches from `main`
-2. Use proper branch naming (e.g., `feature/new-sensor`, `fix/connection-issue`)
-3. Make changes and commit with descriptive messages
-
-#### Step 2: Pull Request
-1. Create PR to `main` branch
-2. Add appropriate labels:
-   ```
-   Labels: feature, enhancement
-   Title: Add delayed turn-off functionality
-   ```
-3. Review and merge PR
-
-#### Step 3: Draft Release (Automatic)
-- Release Drafter automatically creates/updates draft release
-- Categorizes your changes based on labels
-- Draft is visible in GitHub Releases page
-
-#### Step 4: Publish Release
-1. Go to **Actions** → **Create Release**
-2. Fill in the form:
-   ```
-   Tag: v3.4.1
-   Use draft: ✓ (checked)
-   Pre-release: ☐ (unchecked)
-   Release notes: (leave empty to use draft)
-   ```
-3. Click **Run workflow**
-
-#### Step 5: Verify Release
-1. Check GitHub Releases page
-2. Download and test the ZIP file
-3. Verify version in Home Assistant
-
-### 2. Pre-release Process
-
-Use pre-releases for:
-- Testing new features
-- Beta versions
-- Release candidates
-
-Users only see them if they enable pre-releases for the integration in the Marketplace (HACS on earlier Home Assistant versions).
-
-#### Steps:
-1. Go to **Actions** → **Create Release**
-2. Fill in the form:
-   ```
-   Tag: v3.5.0-rc1   (letters and digits only after the dash, no dots)
-   Use draft: ☐ (unchecked)
-   Pre-release: ✓ (checked)
-   Release notes: write them yourself
-   ```
-3. Click **Run workflow**
-
-The workflow sets the version in `manifest.json`, commits it to `main`, tags the commit and attaches `thermex_api.zip`. The next pre-release is the next suffix, e.g. `v3.5.0-rc2`.
-
-The stable release is made the same way with the plain tag (`v3.5.0`) and `Pre-release` unchecked.
-
-### 3. Hotfix Process
-
-For urgent bug fixes:
-
-1. Create hotfix branch: `fix/urgent-security-issue`
-2. Make minimal changes
-3. Create PR with labels: `fix`, `security`
-4. Merge PR
-5. Create patch release immediately:
-   ```
-   Tag: v3.4.1
-   Use draft: ✓
-   ```
-
-## Best Practices
-
-### For Developers
-
-#### Branch Naming
-```bash
-# Good
-feature/delayed-turn-off
-fix/sensor-not-updating
-chore/update-dependencies
-docs/installation-guide
-
-# Avoid
-fix-bug
-update
-new-feature
-```
-
-#### Commit Messages
-```bash
-# Good
-feat: add delayed turn-off functionality
-fix: resolve sensor update issue
-docs: update installation instructions
-chore: bump Home Assistant core requirement
-
-# Avoid
-fixed bug
-update
-changes
-wip
-```
-
-#### Pull Request Titles
-```bash
-# Good
-Add delayed turn-off functionality
-Fix sensor not updating every 30 seconds
-Update installation documentation
-Bump dependency versions
-
-# Avoid
-Bug fix
-Update
-Changes
-```
-
-### For Maintainers
-
-#### Labeling Strategy
-1. **Always label PRs** before merging
-2. **Use specific labels** (prefer `fix` over generic `bug`)
-3. **Add breaking change labels** for incompatible changes
-4. **Use `skip-changelog`** for minor fixes that don't need documentation
-
-#### Release Timing
-1. **Regular releases**: Monthly or when significant features accumulate
-2. **Patch releases**: For critical bug fixes
-3. **Pre-releases**: For testing major changes
-
-#### Version Numbering
-Follow semantic versioning:
-- **Major** (v3.0.0): Breaking changes
-- **Minor** (v2.1.0): New features, backward compatible
-- **Patch** (v2.0.1): Bug fixes, backward compatible
+Run the same workflow with a suffixed tag. It is marked as a pre-release, never becomes "Latest", and leaves the draft for the stable release alone; without `release_notes` GitHub generates the notes. Users see it only if they enable pre-releases for the integration in the Marketplace (HACS on earlier Home Assistant versions).
 
 ## Troubleshooting
 
-### Common Issues
-
-#### 1. Draft Release Not Created
-**Problem:** No draft release appears after merging PR
-
-**Solutions:**
-- Check if PR has proper labels
-- Verify Release Drafter workflow ran successfully
-- Check workflow permissions
-
-#### 2. Changes Not Appearing in Release Notes
-**Problem:** Merged changes don't show up in draft
-
-**Solutions:**
-- Ensure PR was properly labeled
-- Check if label is in excluded list
-- Verify PR was merged to correct branch (`main`)
-
-#### 3. Release Creation Fails
-**Problem:** Create Release workflow fails
-
-**Common causes:**
-- Tag already exists
-- Invalid tag format
-- Permissions issues
-- Manifest.json update failed
-
-**Solutions:**
-```bash
-# Delete existing tag if needed
-git tag -d v3.4.1
-git push origin :refs/tags/v3.4.1
-
-# Use correct tag format
-v3.4.1  ✓
-3.4.1    ✓
-v3.4.0-rc2  ✓
-v3.4.0-beta.1  ✗ (no dots after the dash)
-```
-
-#### 4. Draft Release Has Wrong Version
-**Problem:** Version number doesn't increment correctly
-
-**Solutions:**
-- Check labels on merged PRs
-- Manually edit draft release version
-- Ensure proper version resolution labels are used
-
-### Workflow Debugging
-
-#### Check Workflow Runs
-1. Go to **Actions** tab
-2. Select failed workflow
-3. Expand failed steps
-4. Check error messages
-
-#### Common Error Messages
-
-```
-Error: Tag v3.4.1 already exists
-```
-**Solution:** Use a different tag or delete existing tag
-
-```
-Error: Failed to update version in manifest.json
-```
-**Solution:** Check manifest.json format and permissions
-
-```
-No draft release found
-```
-**Solution:** Create PR with proper labels first, or disable `use_draft`
-
-### Getting Help
-
-1. **Check workflow logs** in Actions tab
-2. **Review this guide** for proper labeling
-3. **Create issue** with `question` label
-4. **Contact maintainers** for urgent issues
-
-## Examples
-
-### Example 1: Adding a New Feature
+**The release run failed.** Fix the cause and start a **new** run with the same tag. Do not use "Re-run jobs": it checks out the old commit. A tag left by the failed run is reused as long as `main` has not moved and nothing was published. If `main` has moved, delete the tag first:
 
 ```bash
-# 1. Create branch
-git checkout -b feature/new-temperature-sensor
-
-# 2. Make changes and commit
-git commit -m "feat: add outdoor temperature sensor support"
-
-# 3. Create PR
-# Title: Add outdoor temperature sensor support
-# Labels: feature, enhancement
-
-# 4. After merge, draft release shows:
-# 🚀 Features
-# - Add outdoor temperature sensor support @username (#123)
-
-# 5. Create release
-# Tag: v3.5.0 (minor bump for new feature)
+git push origin :refs/tags/v3.8.0
 ```
 
-### Example 2: Fixing a Bug
+A failed run can leave a draft release with the same notes; the next run uses and removes it.
 
-```bash
-# 1. Create branch
-git checkout -b fix/temperature-reading
+**"No successful run on ... of: ..."** The named jobs have not run or not passed on that commit. Wait for them, or start the run again with `require_green_ci` off if you know the code is good.
 
-# 2. Make changes and commit
-git commit -m "fix: correct temperature sensor reading conversion"
-
-# 3. Create PR
-# Title: Fix temperature sensor reading conversion
-# Labels: fix, bug
-
-# 4. After merge, draft release shows:
-# 🐛 Bug Fixes
-# - Fix temperature sensor reading conversion @username (#124)
-
-# 5. Create release
-# Tag: v3.4.2 (patch bump for bug fix)
-```
-
-### Example 3: Breaking Change
-
-```bash
-# 1. Create branch
-git checkout -b feature/api-restructure
-
-# 2. Make changes and commit
-git commit -m "feat!: restructure configuration API"
-
-# 3. Create PR
-# Title: Restructure configuration API (BREAKING CHANGE)
-# Labels: feature, breaking-change
-
-# 4. After merge, draft release shows:
-# 🛠 Breaking Changes
-# - Restructure configuration API (BREAKING CHANGE) @username (#125)
-
-# 5. Create release
-# Tag: v3.0.0 (major bump for breaking change)
-```
-
-This guide ensures consistent and professional release management for the Thermex Home Assistant integration.
+**A change is missing or in the wrong category.** Check the pull request's title and labels, that it was merged to `main`, and the Release Drafter run.

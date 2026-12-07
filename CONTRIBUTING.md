@@ -38,24 +38,24 @@ chore: bump Home Assistant core requirement
 ### Pull Requests
 
 1. **Use the PR template** - It will help you provide all necessary information
-2. **Add appropriate labels** - Essential for automatic release notes
+2. **Start the title with a type** (`fix:`, `feat:`, ...) - it sorts the release notes, and the title is what users read there
 3. **Link related issues** - Use "Fixes #123" or "Closes #123"
 4. **Test thoroughly** - Include testing details in the PR description
 
-## Labeling Guide
+## Release Notes
 
-Proper labeling is crucial for automatic release note generation:
+A merged pull request appears in the release notes under its title, without the type prefix, so write the title for users.
 
-| Label | Use For | Release Notes Category |
-|-------|---------|----------------------|
-| `feature`, `enhancement` | New functionality | 🚀 Features |
-| `fix`, `bug` | Bug fixes | 🐛 Bug Fixes |
-| `breaking-change`, `major` | Breaking changes | 🛠 Breaking Changes |
-| `documentation`, `docs` | Documentation | 📚 Documentation |
-| `chore`, `maintenance` | Code maintenance | 🧰 Maintenance |
-| `performance`, `perf` | Performance improvements | ⚡ Performance |
-| `security` | Security fixes | 🔒 Security |
-| `skip-changelog` | Exclude from release notes | (Not shown) |
+| Title starts with | Or has label | Release notes category |
+|---|---|---|
+| `feat!:`, `fix!:`, ... | `breaking-change` | 🛠 Breaking Changes |
+| `feat:` | `feature`, `enhancement` | 🚀 Features |
+| `security:` | `security` | 🔒 Security |
+| `fix:` | `bug` | 🐛 Bug Fixes |
+| `perf:` | `performance` | ⚡ Performance |
+| `docs:` | `documentation` | 📚 Documentation |
+| `chore:`, `ci:`, `build:`, `refactor:`, `test:` | `chore`, `dependencies` | 🧰 Maintenance |
+| | `skip-changelog` | (not shown) |
 
 ## Development Setup
 
@@ -156,7 +156,7 @@ pytest tests/
 The project uses automated workflows for releases:
 
 1. **Development:** Work on feature branches
-2. **Pull Request:** Create PR with proper labels
+2. **Pull Request:** Create PR with a typed title (`fix: ...`, `feat: ...`)
 3. **Review:** Maintainer review and merge
 4. **Draft Release:** Automatically created with release notes
 5. **Release:** Maintainer publishes using GitHub Actions

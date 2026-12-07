@@ -245,15 +245,14 @@ This repository uses automated workflows for release management:
 
 #### For Contributors
 1. Use proper branch naming: `feature/new-sensor`, `fix/bug-description`
-2. Label your PRs appropriately for automatic release notes
-3. Follow semantic commit messages: `feat:`, `fix:`, `docs:`, `chore:`
+2. Start PR titles with `feat:`, `fix:`, `docs:` or `chore:`; the title is what the release notes show
 
 #### For Maintainers
 - **Creating Releases**: Use the automated workflows in GitHub Actions
-- **Release Notes**: Automatically generated from PR labels
+- **Release Notes**: Drafted from PR titles
 - **Pre-releases**: Available for testing new features
 
-See the [workflows documentation](WORKFLOWS_GUIDE.md) for complete details on labeling, branching, and release processes.
+See the [workflows documentation](WORKFLOWS_GUIDE.md) for complete details on titles, labels, and release processes.
 
 <!-- ha-marketplace:exclude-end -->
 

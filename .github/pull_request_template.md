@@ -14,18 +14,10 @@
 - [ ] ⚡ Performance improvement
 - [ ] 🔒 Security update
 
-## Labels to Apply
-
-<!-- The following labels will be automatically applied based on your selections above -->
-<!-- You can also manually apply labels after creating the PR -->
-
-**Automatic labels based on type:**
-- Bug fix → `fix`, `bug`
-- New feature → `feature`, `enhancement`
-- Breaking change → `breaking-change`, `major`
-- Documentation → `documentation`, `docs`
-- Refactoring/Performance → `chore`, `maintenance`
-- Security → `security`
+<!--
+The title appears in the release notes, so write it for users and start it with
+the type: fix:, feat:, docs:, chore:, ... Add ! for a breaking change (feat!:).
+-->
 
 ## Testing
 
@@ -64,4 +56,4 @@ Related to #(issue number)
 
 ---
 
-**For maintainers:** Ensure appropriate labels are applied before merging for proper release note categorization. See [Workflows Guide](WORKFLOWS_GUIDE.md#issue-and-pull-request-labeling) for details.
+**For maintainers:** check the title before merging. See [Workflows Guide](WORKFLOWS_GUIDE.md#pull-request-titles-and-labels).
