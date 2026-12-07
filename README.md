@@ -1,15 +1,17 @@
 [![home-assistant-thermex](https://img.shields.io/github/v/release/hsk-dk/home-assistant-thermex?display_name=release&style=plastic&labelColor=green)](https://github.com/hsk-dk/home-assistant-thermex) [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=plastic)](https://github.com/hacs/integration) [![downloads](https://img.shields.io/github/downloads/hsk-dk/home-assistant-thermex/total?style=plastic&label=Total%20downloads)](https://github.com/hsk-dk/home-assistant-thermex) [![Buy me a coffee](https://img.shields.io/static/v1?label=Buy%20me%20a%20coffee&message=and%20say%20thanks&color=orange&logo=buymeacoffee&logoColor=white&style=plastic)](https://www.buymeacoffee.com/hskdk)
 
-# Thermex Hood Integration Custom Component
+# Thermex Hood Integration
 
 This custom component integrates Thermex extractor hoods into Home Assistant, providing comprehensive control over lighting, fan speed, filter monitoring, and advanced automation features.
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=hsk-dk&repository=home-assistant-thermex)
+[![Open your Home Assistant instance and open this repository in the Marketplace (HACS before 2026.11).](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=hsk-dk&repository=home-assistant-thermex&category=integration)
 
 Install through the Home Assistant **Marketplace** (Settings → Marketplace, Home Assistant 2026.11 and newer) by searching for "Thermex Hood Integration". On earlier versions, use [HACS](https://hacs.xyz/) the same way.
+<!-- ha-marketplace:exclude-end -->
 
 ---
 
@@ -194,6 +196,7 @@ logger:
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Development
 
 ### Running Tests
@@ -250,6 +253,8 @@ This repository uses automated workflows for release management:
 - **Pre-releases**: Available for testing new features
 
 See the [workflows documentation](WORKFLOWS_GUIDE.md) for complete details on labeling, branching, and release processes.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Support
 
