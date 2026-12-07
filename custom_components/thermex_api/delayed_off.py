@@ -1,6 +1,7 @@
 """The delayed turn-off of the fan: a timer that survives reloads and restarts."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Callable, Mapping
@@ -59,6 +60,7 @@ class DelayedOffManager:
         self._attempt = 0  # sending attempts made for the current turn-off
         self._generation = 0  # goes up whenever the pending turn-off is dropped
         self._shut_down = False
+        self._lock = asyncio.Lock()  # a start or cancel finishes before the next one
 
     @property
     def delay_minutes(self) -> int:
@@ -93,7 +95,11 @@ class DelayedOffManager:
                 translation_domain=DOMAIN,
                 translation_key="fan_not_running",
             )
-        await self.async_cancel()
+        async with self._lock:
+            await self._start(minutes)
+
+    async def _start(self, minutes: int | None) -> None:
+        await self._cancel()
 
         delay = self.delay_minutes if minutes is None else minutes
         scheduled = dt_util.now() + timedelta(minutes=delay)
@@ -110,6 +116,10 @@ class DelayedOffManager:
 
     async def async_cancel(self) -> None:
         """Cancel the timer."""
+        async with self._lock:
+            await self._cancel()
+
+    async def _cancel(self) -> None:
         self._cancel_timers()
         had_saved = self._runtime_manager.get_delayed_off() is not None
         if had_saved:
@@ -126,7 +136,7 @@ class DelayedOffManager:
     @callback
     def cancel_soon(self) -> None:
         """Cancel from a callback (the fan was switched off by other means)."""
-        if self.active:
+        if self.active or self._lock.locked():  # also one that is just being started
             self._hass.async_create_task(self.async_cancel())
 
     @callback

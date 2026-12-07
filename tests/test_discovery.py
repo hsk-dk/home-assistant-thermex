@@ -11,6 +11,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.thermex_api.config_flow import _resolve
 from custom_components.thermex_api.const import DOMAIN
 
 MAC = "441793aabbcc"
@@ -213,3 +214,42 @@ def test_every_language_has_the_discovery_texts():
         assert "{host}" in config["step"]["discovery_confirm"]["description"], path.name
         assert "{host}" in config["flow_title"], path.name
         assert config["abort"]["already_in_progress"], path.name
+
+
+async def test_a_card_finished_after_adding_by_hand_makes_no_second_entry(hass, connects):
+    result = await discover(hass, seen())
+    existing(hass)
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"api_key": "secret"})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+@pytest.mark.parametrize("known_mac", [None, FORMATTED])
+async def test_a_hood_added_by_host_name_is_not_offered_and_keeps_the_name(hass, known_mac):
+    entry = existing(hass, host="thermex-esp.lan", mac=known_mac)
+
+    with patch("custom_components.thermex_api.config_flow._resolve", return_value={"10.0.1.203"}):
+        result = await discover(hass, seen())
+
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "thermex-esp.lan"
+    assert entry.data[CONF_MAC] == FORMATTED
+
+
+async def test_a_host_name_that_cannot_be_looked_up_does_not_hide_a_hood(hass):
+    existing(hass, host="nowhere.invalid")
+
+    with patch("socket.getaddrinfo", side_effect=OSError("unknown host")):
+        result = await discover(hass, seen())
+
+    assert result["step_id"] == "discovery_confirm"
+
+
+def test_resolving_a_host_name_gives_its_addresses():
+    found = [(2, 1, 6, "", ("10.0.1.203", 0)), (2, 2, 17, "", ("10.0.1.203", 0))]
+
+    with patch("socket.getaddrinfo", return_value=found):
+        assert _resolve("thermex-esp.lan") == {"10.0.1.203"}

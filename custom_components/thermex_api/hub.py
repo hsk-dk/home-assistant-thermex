@@ -220,11 +220,16 @@ class ThermexHub:
 
     async def _close_connection(self) -> None:
         """Close WebSocket and session without affecting tasks."""
-        if self._ws:
+        ws = self._ws
+        if ws:
             try:
-                await self._ws.close()
+                await ws.close()
             except Exception as e:
                 _LOGGER.debug("Error closing WebSocket: %s", e)
+            # A silent peer makes the close take a while, and the receive loop may have
+            # reconnected meanwhile: leave the new socket alone
+            if self._ws is not ws:
+                return
             self._ws = None
             
         # The aiohttp session is Home Assistant's shared one: just drop our reference
@@ -587,8 +592,11 @@ class ThermexHub:
             raise ConnectionError("Hub is closing")
 
         # Ensure websocket is open (and reconnect if not)
-        # If we can't connect, ConnectionError propagates and nothing is sent
-        await self._ensure_connected()
+        # If we can't connect, ConnectionError propagates and nothing is sent.
+        # A request tied to one connection skips this: it runs while connecting, and
+        # reconnecting from there would wait for itself (the check below still applies)
+        if resend_if_lost:
+            await self._ensure_connected()
 
         # Prepare future and track it by lowercase key
         loop = asyncio.get_running_loop()

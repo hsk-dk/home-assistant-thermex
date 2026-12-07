@@ -2,6 +2,7 @@
 import ipaddress
 import logging
 import re
+import socket
 import uuid
 from collections.abc import Mapping
 from typing import Any
@@ -37,6 +38,15 @@ _LOGGER = logging.getLogger(__name__)
 _HOSTNAME = re.compile(
     r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
 )
+
+
+def _resolve(host: str) -> set[str]:
+    """The IPv4 addresses of a host name; none if it cannot be looked up."""
+    try:
+        found = socket.getaddrinfo(host, None, family=socket.AF_INET)
+    except (OSError, UnicodeError):
+        return set()
+    return {str(info[4][0]) for info in found}
 
 
 def _clean_host(value: str) -> str | None:
@@ -91,6 +101,18 @@ async def _async_validate_connection(hass: HomeAssistant, host: str, api_key: st
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Thermex API."""
     VERSION = 2
+
+    async def _async_is_address(self, stored: str | None, ip: str) -> bool:
+        """Whether the stored address, which may be a host name, is this IP address."""
+        if not stored:
+            return False
+        if stored == ip:
+            return True
+        try:
+            ipaddress.ip_address(stored)
+        except ValueError:
+            return ip in await self.hass.async_add_executor_job(_resolve, stored)
+        return False
 
     def __init__(self) -> None:
         self._discovered_host: str | None = None
@@ -163,13 +185,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         for entry in self._async_current_entries(include_ignore=False):
             known_mac = entry.data.get(CONF_MAC)
-            if known_mac == mac or (known_mac is None and entry.data.get(CONF_HOST) == host):
+            same_address = await self._async_is_address(entry.data.get(CONF_HOST), host)
+            if known_mac == mac or (known_mac is None and same_address):
                 # A DHCP announcement is not proof of identity: while the hood answers
                 # at the address we have, never move the entry (and the API password)
                 # to another address on the strength of it.
                 hub = getattr(getattr(entry, "runtime_data", None), "hub", None)
                 if (
-                    entry.data.get(CONF_HOST) != host
+                    not same_address
                     and entry.state is ConfigEntryState.LOADED
                     and hub is not None
                     and hub.available
@@ -177,7 +200,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="already_configured")
                 return self.async_update_reload_and_abort(
                     entry,
-                    data_updates={CONF_HOST: host, CONF_MAC: mac},
+                    # A host name that leads to this address is kept as it is
+                    data_updates=(
+                        {CONF_MAC: mac} if same_address else {CONF_HOST: host, CONF_MAC: mac}
+                    ),
                     reason="already_configured",
                     reload_even_if_entry_is_unchanged=False,
                 )
@@ -199,6 +225,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            # It may have been added by hand while this card was waiting
+            for entry in self._async_current_entries(include_ignore=False):
+                if await self._async_is_address(entry.data.get(CONF_HOST), self._discovered_host):
+                    return self.async_abort(reason="already_configured")
             error = await _async_validate_connection(
                 self.hass, self._discovered_host, user_input["api_key"]
             )
