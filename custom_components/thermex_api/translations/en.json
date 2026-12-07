@@ -53,7 +53,8 @@
     "error": {
       "cannot_connect": "Could not connect. Check the IP address, that the API is enabled in the Thermex app, and that Home Assistant can reach the hood on port 9999.",
       "invalid_auth": "Invalid API password.",
-      "host_in_use": "This IP address is already used by another Thermex hood."
+      "host_in_use": "This IP address is already used by another Thermex hood.",
+      "invalid_host": "Enter an IP address or host name, without http://, a port or a path."
     },
     "abort": {
       "invalid_discovery": "The device announced an address that cannot be a Thermex hood.",

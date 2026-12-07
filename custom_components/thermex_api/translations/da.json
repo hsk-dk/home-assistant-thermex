@@ -53,7 +53,8 @@
     "error": {
       "cannot_connect": "Kunne ikke oprette forbindelse. Tjek IP-adressen, at API'et er slået til i Thermex-appen, og at Home Assistant kan nå emhætten på port 9999.",
       "invalid_auth": "Ugyldigt API-kodeord.",
-      "host_in_use": "Denne IP-adresse bruges allerede af en anden Thermex-emhætte."
+      "host_in_use": "Denne IP-adresse bruges allerede af en anden Thermex-emhætte.",
+      "invalid_host": "Indtast en IP-adresse eller et værtsnavn uden http://, port eller sti."
     },
     "abort": {
       "invalid_discovery": "Enheden meldte en adresse, der ikke kan være en Thermex-emhætte.",

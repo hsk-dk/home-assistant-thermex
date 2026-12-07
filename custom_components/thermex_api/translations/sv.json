@@ -53,7 +53,8 @@
     "error": {
       "cannot_connect": "Kan inte ansluta. Kontrollera IP-adressen, att API:et är aktiverat i Thermex-appen och att Home Assistant når fläkten på port 9999.",
       "invalid_auth": "Ogiltigt API-lösenord.",
-      "host_in_use": "Den här IP-adressen används redan av en annan Thermex-fläkt."
+      "host_in_use": "Den här IP-adressen används redan av en annan Thermex-fläkt.",
+      "invalid_host": "Ange en IP-adress eller ett värdnamn utan http://, port eller sökväg."
     },
     "abort": {
       "invalid_discovery": "Enheten angav en adress som inte kan tillhöra en Thermex-fläkt.",

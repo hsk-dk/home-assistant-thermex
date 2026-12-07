@@ -40,11 +40,16 @@ _HOSTNAME = re.compile(
 )
 
 
-def _valid_host(value: Any) -> str:
-    """An IPv4 address or a host name, nothing that could change the URL built from it."""
-    host = str(value).strip()
+def _clean_host(value: str) -> str | None:
+    """The trimmed address, or None if it is not an IPv4 address or a host name.
+
+    Nothing that could change the URL built from it gets through. This is checked in
+    the steps, not in the schema: Home Assistant cannot turn a function of our own
+    into a form field, and answers with an error instead of the form.
+    """
+    host = value.strip()
     if not host or len(host) > 253 or not _HOSTNAME.match(host):
-        raise vol.Invalid("invalid host")
+        return None
     return host
 
 
@@ -52,7 +57,7 @@ def _valid_host(value: Any) -> str:
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema({
-    vol.Required("host"): _valid_host,
+    vol.Required("host"): str,
     vol.Required("api_key"): PASSWORD_SELECTOR,
 })
 # Not every model has the Decolight, so it is asked for when the hood is added
@@ -100,15 +105,23 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 step_id="user", data_schema=STEP_USER_DATA_SCHEMA
             )
 
+        host = _clean_host(user_input["host"])
+        if host is None:
+            return self.async_show_form(
+                step_id="user",
+                data_schema=STEP_USER_DATA_SCHEMA,
+                errors={"host": "invalid_host"},
+            )
+
         # One config entry per hood. The hood has no serial/MAC we can read, so
         # duplicates are detected by address, and a generated id (not the IP)
         # identifies the device and its entities from now on.
-        self._async_abort_entries_match({CONF_HOST: user_input["host"]})
+        self._async_abort_entries_match({CONF_HOST: host})
         device_id = f"thermex_{uuid.uuid4().hex[:12]}"
         await self.async_set_unique_id(device_id)
 
         error = await _async_validate_connection(
-            self.hass, user_input["host"], user_input["api_key"]
+            self.hass, host, user_input["api_key"]
         )
         if error:
             return self.async_show_form(
@@ -118,9 +131,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
         return self.async_create_entry(
-            title=user_input["host"],
+            title=host,
             data={
-                CONF_HOST: user_input["host"],
+                CONF_HOST: host,
                 "api_key": user_input["api_key"],
                 CONF_DEVICE_ID: device_id,
             },
@@ -220,8 +233,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            host = user_input["host"]
-            if any(
+            host = _clean_host(user_input["host"])
+            if host is None:
+                errors["host"] = "invalid_host"
+            elif any(
                 other.entry_id != entry.entry_id and other.data.get("host") == host
                 for other in self._async_current_entries()
             ):

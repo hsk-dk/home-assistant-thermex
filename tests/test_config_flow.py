@@ -305,13 +305,28 @@ async def test_the_host_is_trimmed(hass, connects):
     "host", ["", "evil.com:80/x?", "user@host", "192.168.1.1/24", "http://x", "host name", "a" * 300]
 )
 async def test_a_host_that_could_change_the_address_is_refused(hass, connects, host):
-    from homeassistant.data_entry_flow import InvalidData
-
     result = await start_user(hass)
 
-    with pytest.raises(InvalidData):
-        await hass.config_entries.flow.async_configure(result["flow_id"], {**USER_INPUT, CONF_HOST: host})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: host}
+    )
 
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"host": "invalid_host"}
+    connects.assert_not_called()
+
+
+async def test_reconfigure_refuses_a_bad_host_and_changes_nothing(hass, connects):
+    entry = make_entry(hass)
+    before = dict(entry.data)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "http://x", "api_key": "new"}
+    )
+
+    assert result["errors"] == {"host": "invalid_host"}
+    assert dict(entry.data) == before
     connects.assert_not_called()
 
 
