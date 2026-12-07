@@ -94,7 +94,7 @@ Proper labeling is crucial for automatic categorization in release notes. Here's
 ### Categories and Labels
 
 #### 🛠 Breaking Changes
-**Labels:** `breaking-change`, `major`
+**Labels:** `breaking-change` (`major` and `minor` are ignored: Dependabot sets them on its own PRs)
 **Use for:** Changes that break backward compatibility
 **Examples:**
 - Removing deprecated features
@@ -459,7 +459,7 @@ git commit -m "feat!: restructure configuration API"
 
 # 3. Create PR
 # Title: Restructure configuration API (BREAKING CHANGE)
-# Labels: feature, breaking-change, major
+# Labels: feature, breaking-change
 
 # 4. After merge, draft release shows:
 # 🛠 Breaking Changes
