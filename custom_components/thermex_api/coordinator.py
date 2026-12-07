@@ -111,9 +111,12 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
         elif not fan.running and self._fan_session_open:
             runtime.stop()
             changed = True
-            # Switched off (also by the remote or the app): nothing left to delay
-            self.delayed_off.cancel_soon()
         self._fan_session_open = fan.running
+
+        if not fan.running:
+            # Switched off (also by the remote or the app): nothing left to delay.
+            # Not tied to the session, which a lost connection has already closed.
+            self.delayed_off.cancel_soon()
 
         if fan.running and runtime.get_last_reset() is None:
             # First use: the filter counts from now, without throwing away hours
