@@ -291,7 +291,7 @@ async def test_wrong_password_starts_reauthentication(hass, hood, enable_custom_
     assert any(flow["context"]["source"] == "reauth" for flow in hass.config_entries.flow.async_progress())
 
 
-async def test_unreachable_hood_is_retried(hass, enable_custom_integrations):
+async def test_unreachable_hood_is_retried(hass, socket_enabled, enable_custom_integrations):
     config_entry = MockConfigEntry(
         domain=DOMAIN, version=2, unique_id=DEVICE_ID,
         data={"host": "127.0.0.1", "api_key": PASSWORD, "device_id": DEVICE_ID},
