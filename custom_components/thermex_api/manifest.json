@@ -1,10 +1,17 @@
 {
   "domain": "thermex_api",
   "name": "Thermex Hood",
+  "categories": [
+    "appliances_cleaning.cooking",
+    "climate.fans_ventilation"
+  ],
   "codeowners": [
     "@hsk-dk"
   ],
   "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
   "dhcp": [
     {
       "hostname": "thermex-esp*"
