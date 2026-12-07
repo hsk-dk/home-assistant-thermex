@@ -86,6 +86,7 @@ class ThermexHub:
         self.recent_messages: collections.deque[Any] = collections.deque(maxlen=10)
         self._connected_at = 0.0
         self._quick_closes = 0  # connections in a row that the hood closed right after opening
+        self._paused_until = 0.0  # loop time before which the watchdog leaves a closed socket
 
         self._reconnect_lock = asyncio.Lock()
         self._reconnect_delay = DEFAULT_RECONNECT_DELAY
@@ -450,8 +451,10 @@ class ThermexHub:
                 self._release_pending()
                 # A connection that was closed right after it opened is reopened after
                 # a pause that doubles each time in a row, so a misbehaving hood is not hammered.
+                pause = self._reconnect_pause()
+                self._paused_until = asyncio.get_event_loop().time() + pause
                 self._hass.async_create_background_task(
-                    self._reconnect_now(self._reconnect_pause()), f"{DOMAIN}_reconnect_{self._entry_id}"
+                    self._reconnect_now(pause), f"{DOMAIN}_reconnect_{self._entry_id}"
                 )
 
     def _reconnect_pause(self) -> float:
@@ -507,6 +510,8 @@ class ThermexHub:
                 
                 # Check if connection is still alive
                 if not self._ws or self._ws.closed:
+                    if asyncio.get_event_loop().time() < self._paused_until:
+                        continue  # the paced reconnect is on its way
                     _LOGGER.debug("ThermexHub: Watchdog detected closed WebSocket")
                     try:
                         await self._ensure_connected()

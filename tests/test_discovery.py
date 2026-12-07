@@ -1,5 +1,6 @@
 """Discovery: a device named Thermex-ESP appears in DHCP (the real flow in a real Home Assistant)."""
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -73,8 +74,8 @@ async def test_a_new_hood_asks_for_the_password_and_is_created(hass, connects):
     assert result["data"][CONF_HOST] == "10.0.1.203"
     assert result["data"]["api_key"] == "secret"
     assert result["data"][CONF_MAC] == FORMATTED
-    assert result["data"][CONF_DEVICE_ID].startswith("thermex_")
-    assert "203" not in result["data"][CONF_DEVICE_ID]
+    # A generated id, not one built from the address (which would have underscores)
+    assert re.fullmatch(r"thermex_[0-9a-f]{12}", result["data"][CONF_DEVICE_ID])
     connects.assert_awaited_once_with(hass, "10.0.1.203", "secret")
 
 

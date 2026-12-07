@@ -10,12 +10,14 @@ from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    mock_restore_cache_with_extra_data,
 )
 
 from custom_components.thermex_api.const import DOMAIN, OFFLINE_ISSUE_DELAY
@@ -824,8 +826,9 @@ async def test_deleting_the_entry_removes_the_stored_filter_time(hass, entry, ho
     assert key not in hass_storage
 
 
+@pytest.mark.parametrize("heartbeat", [30, 0.1])  # the second: the watchdog ticks in the pause
 async def test_a_hood_that_hangs_up_right_after_login_is_left_alone_quietly(
-    hass, socket_enabled, enable_custom_integrations, caplog
+    hass, socket_enabled, enable_custom_integrations, caplog, heartbeat
 ):
     logins = []
 
@@ -845,6 +848,7 @@ async def test_a_hood_that_hangs_up_right_after_login_is_left_alone_quietly(
     server = TestServer(app)
     await server.start_server()
     hub = ThermexHub(hass, "127.0.0.1", PASSWORD, "hang_up")
+    hub._heartbeat_interval = heartbeat
     with patch("custom_components.thermex_api.hub.DEFAULT_PORT", server.port):
         await asyncio.wait_for(hub.connect(), timeout=3)  # it used to wait 10 s for itself
         await settle(hass, 1)
@@ -870,3 +874,55 @@ async def test_the_repair_follows_a_new_address(hass, socket_enabled, enable_cus
         (issue,) = [i for (d, _), i in ir.async_get(hass).issues.items() if d == DOMAIN]
         assert issue.translation_placeholders == {"host": "localhost"}
     await hass.config_entries.async_remove(config_entry.entry_id)
+
+
+# --- What the lights remember --------------------------------------------------------------
+
+
+async def test_the_lights_keep_brightness_and_colour_across_a_reload(hass, entry, hood):
+    light_id = entity_id(hass, "light", "light")
+    deco_id = entity_id(hass, "light", "decolight")
+    await hass.services.async_call("light", "turn_on", {"entity_id": light_id, "brightness": 128}, blocking=True)
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": deco_id, "brightness": 51, "rgb_color": [0, 0, 255]}, blocking=True
+    )
+    await settle(hass)
+    for lit in (light_id, deco_id):
+        await hass.services.async_call("light", "turn_off", {"entity_id": lit}, blocking=True)
+    await settle(hass)
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    for lit in (light_id, deco_id):
+        await hass.services.async_call("light", "turn_on", {"entity_id": lit}, blocking=True)
+    await settle(hass)
+
+    assert hood.updates[-2]["Light"]["lightbrightness"] == 50
+    deco = hood.updates[-1]["Decolight"]
+    assert deco["decolightbrightness"] == 20
+    assert (deco["decolightr"], deco["decolightg"], deco["decolightb"]) == (0, 0, 255)
+
+
+@pytest.mark.parametrize("stored", [{}, {"brightness": "high", "hs_color": [1]}, {"brightness": 999}])
+async def test_unusable_stored_light_values_are_ignored(hass, hood, enable_custom_integrations, stored):
+    registry = er.async_get(hass)
+    deco_id = registry.async_get_or_create(
+        "light", DOMAIN, f"{DEVICE_ID}_decolight", suggested_object_id="deco"
+    ).entity_id
+    mock_restore_cache_with_extra_data(hass, [(State(deco_id, STATE_OFF), stored)])
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, version=2, unique_id=DEVICE_ID,
+        data={"host": "127.0.0.1", "api_key": PASSWORD, "device_id": DEVICE_ID},
+        options={"enable_decolight": True},
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call("light", "turn_on", {"entity_id": deco_id}, blocking=True)
+    await settle(hass)
+
+    deco = hood.updates[-1]["Decolight"]
+    assert deco["decolightbrightness"] == 80  # the defaults: 80 % white
+    assert (deco["decolightr"], deco["decolightg"], deco["decolightb"]) == (255, 255, 255)
+    await hass.config_entries.async_unload(config_entry.entry_id)
