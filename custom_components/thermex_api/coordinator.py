@@ -51,6 +51,7 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
             hass, lambda: entry.options, hub, runtime_manager, lambda: self.fan_running
         )
         self._fan_session_open = False
+        self._fan_speed = 0  # the last level the hood reported, 0 when off
         entry.async_on_unload(async_dispatcher_connect(hass, hub.signal, self._handle_status))
         entry.async_on_unload(
             async_dispatcher_connect(hass, hub.availability_signal, self._handle_availability)
@@ -113,10 +114,13 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
             changed = True
         self._fan_session_open = fan.running
 
-        if not fan.running:
-            # Switched off (also by the remote or the app): nothing left to delay.
-            # Not tied to the session, which a lost connection has already closed.
+        speed = fan.speed if fan.running else 0
+        if not fan.running or 0 < self._fan_speed < speed:
+            # Switched off (also by the remote or the app): nothing left to delay. Or
+            # turned up: the hood is in use again. Not tied to the session, which a
+            # lost connection has already closed.
             self.delayed_off.cancel_soon()
+        self._fan_speed = speed
 
         if fan.running and runtime.get_last_reset() is None:
             # First use: the filter counts from now, without throwing away hours

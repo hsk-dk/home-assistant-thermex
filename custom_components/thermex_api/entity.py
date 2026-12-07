@@ -25,7 +25,11 @@ class ThermexEntity(CoordinatorEntity[ThermexCoordinator]):
 
     @property
     def available(self) -> bool:
-        return not self._requires_connection or self._hub.available
+        if not self._requires_connection:
+            return True
+        # Right after a reconnect the data is still from before the outage: showing
+        # it would look like a change and could trigger automations
+        return self._hub.available and bool(self._hub.state_fresh)
 
     async def async_added_to_hass(self) -> None:
         """Follow the shared state, and the hood going offline or coming back."""

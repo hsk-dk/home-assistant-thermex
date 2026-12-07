@@ -10,10 +10,11 @@ from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
-from homeassistant.core import State
+from homeassistant.core import State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -1030,3 +1031,88 @@ async def test_an_action_for_an_entry_that_is_not_loaded_is_an_error(hass, entry
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(DOMAIN, "reset_runtime", {"entity_id": fan_id}, blocking=True)
+
+
+# --- Panel findings from the automation experts --------------------------------------------
+
+
+async def run_on_at(hass, hood, speed: int) -> str:
+    """The fan runs at `speed` with a delayed turn-off pending."""
+    fan_id = entity_id(hass, "fan", "fan")
+    await fan_press(hood, 1, speed)
+    await settle(hass)
+    await hass.services.async_call(DOMAIN, "start_delayed_off", {"entity_id": fan_id}, blocking=True)
+    return fan_id
+
+
+@pytest.mark.parametrize(("service", "data", "kept"), [
+    ("set_preset_mode", {"preset_mode": "high"}, False),
+    ("set_preset_mode", {"preset_mode": "medium"}, False),
+    ("turn_on", {}, False),
+    ("set_preset_mode", {"preset_mode": "low"}, True),
+])
+async def test_using_the_fan_again_from_home_assistant(hass, entry, hood, service, data, kept):
+    fan_id = await run_on_at(hass, hood, 2)
+
+    await hass.services.async_call("fan", service, {"entity_id": fan_id, **data}, blocking=True)
+    await settle(hass)
+
+    assert hass.states.get(fan_id).attributes["delayed_off_active"] is kept
+
+
+@pytest.mark.parametrize(("speed", "kept"), [(4, False), (1, True), (2, True)])
+async def test_using_the_remote_during_a_run_on(hass, entry, hood, speed, kept):
+    fan_id = await run_on_at(hass, hood, 2)
+
+    await fan_press(hood, 1, speed)
+    await settle(hass)
+
+    assert hass.states.get(fan_id).attributes["delayed_off_active"] is kept
+
+
+async def test_a_reconnect_does_not_show_the_state_from_before(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    light_id = entity_id(hass, "light", "light")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 3})
+    await hood.notify("Light", {"lightonoff": 1, "lightbrightness": 50})
+    await settle(hass)
+    seen = {fan_id: [], light_id: []}
+
+    @callback
+    def record(event):
+        state = event.data["new_state"].state
+        if not seen[event.data["entity_id"]] or seen[event.data["entity_id"]][-1] != state:
+            seen[event.data["entity_id"]].append(state)
+
+    unsubscribe = async_track_state_change_event(hass, list(seen), record)
+    hood.state["Fan"].update({"fanonoff": 0, "fanspeed": 0})  # it lost power meanwhile
+    hood.state["Light"].update({"lightonoff": 0, "lightbrightness": 0})
+    with patch("custom_components.thermex_api.hub.MIN_CONNECTION_LIFETIME_PAUSE", 0):
+        for ws in list(hood.sockets):
+            await ws.close()
+        await settle(hass, 0.3)
+    for _ in range(60):
+        await asyncio.sleep(0.25)
+        await hass.async_block_till_done()
+        if hass.states.get(light_id).state == STATE_OFF:
+            break
+    unsubscribe()
+
+    assert seen == {fan_id: [STATE_UNAVAILABLE, STATE_OFF], light_id: [STATE_UNAVAILABLE, STATE_OFF]}
+
+
+async def test_extending_a_timer_never_shows_no_timer(hass, entry, hood):
+    fan_id = await run_on_at(hass, hood, 2)
+    timer_id = entity_id(hass, "sensor", "delayed_turn_off_time")
+    states = []
+    unsubscribe = async_track_state_change_event(
+        hass, [timer_id], callback(lambda event: states.append(event.data["new_state"].state))
+    )
+
+    await hass.services.async_call(
+        DOMAIN, "start_delayed_off", {"entity_id": fan_id, "minutes": 30}, blocking=True
+    )
+    await settle(hass)
+    unsubscribe()
+
+    assert len(states) == 1 and states[0] != "unknown"

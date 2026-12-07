@@ -118,7 +118,12 @@ class ThermexFan(ThermexEntity, FanEntity):
         # The state comes from the Status read-back that send_update triggers: the
         # hood may clamp or rewrite what we sent.
         speed = SPEED_BY_PRESET[preset_mode]
+        current = self._fan.speed if self._fan and self._fan.running else 0
         await self._hub.send_update({"Fan": {"fanonoff": int(speed > 0), "fanspeed": speed}})
+        # Turned on or up: someone is using the hood again, so a pending turn-off
+        # no longer fits. Turning it down keeps it.
+        if speed and speed >= current:
+            await self._delayed_off.async_cancel()
 
     async def async_set_percentage(self, percentage: int) -> None:
         """Set the fan speed by percentage, mapping to the discrete levels."""
