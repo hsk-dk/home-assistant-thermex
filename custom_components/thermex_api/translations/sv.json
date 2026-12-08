@@ -48,6 +48,10 @@
           "host": "Köksfläktens nya IP-adress.",
           "api_key": "API-lösenordet som är inställt i Thermex-appen."
         }
+      },
+      "moved": {
+        "title": "Ny adress till Thermex fläkten",
+        "description": "Fläkten som är konfigurerad på {old_host} verkar ha flyttat till {host}. Skicka formuläret för att skicka API-lösenordet till {host} och använda den adressen från och med nu. Om du inte väntade dig detta, kontrollera först enhetslistan i din router."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Den här köksfläkten är redan konfigurerad.",
       "reauth_successful": "Ominloggningen lyckades.",
       "reconfigure_successful": "Omkonfigureringen lyckades.",
-      "already_in_progress": "Den här köksfläkten håller redan på att konfigureras."
+      "already_in_progress": "Den här köksfläkten håller redan på att konfigureras.",
+      "old_address_answers": "Fläkten svarar på sin gamla adress, så inget har ändrats.",
+      "address_updated": "Fläktens nya adress har sparats.",
+      "entry_removed": "Den här fläkten är inte längre konfigurerad i Home Assistant."
     },
     "flow_title": "Thermex köksfläkt ({host})"
   },

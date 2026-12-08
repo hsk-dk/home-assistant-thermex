@@ -3,6 +3,8 @@
 Calling the flow manager is not enough: only the HTTP views turn a schema into
 form fields, and that is where a schema can fail.
 """
+from unittest.mock import patch
+
 import pytest
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.setup import async_setup_component
@@ -78,3 +80,15 @@ async def test_the_discovery_form(hass, client):
     )
     response = await client.get(f"{FLOWS}/{started['flow_id']}")
     assert fields(await form(response, "discovery_confirm")) == ["api_key", "enable_decolight"]
+
+
+async def test_the_new_address_form(hass, client, entry):
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "mac": "aa:bb:cc:dd:ee:ff"})
+    with patch("custom_components.thermex_api.config_flow._async_still_answers", return_value=False):
+        started = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": "dhcp"},
+            data=DhcpServiceInfo(ip="192.168.1.77", hostname="thermex-esp", macaddress="aabbccddeeff"),
+        )
+    response = await client.get(f"{FLOWS}/{started['flow_id']}")
+    assert fields(await form(response, "moved")) == []

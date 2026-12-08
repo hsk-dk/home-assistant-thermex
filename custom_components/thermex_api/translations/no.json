@@ -48,6 +48,10 @@
           "host": "Hettens nye IP-adresse.",
           "api_key": "API-passordet som er satt i Thermex-appen."
         }
+      },
+      "moved": {
+        "title": "Ny adresse til Thermex ventilatoren",
+        "description": "Ventilatoren som er satt opp på {old_host} ser ut til å ha flyttet til {host}. Send skjemaet for å sende API-passordet til {host} og bruke den adressen fra nå av. Hvis du ikke ventet dette, sjekk først enhetslisten i ruteren din."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Denne Thermex-hetten er allerede konfigurert.",
       "reauth_successful": "Ny autentisering var vellykket.",
       "reconfigure_successful": "Rekonfigureringen var vellykket.",
-      "already_in_progress": "Denne Thermex-hetten er allerede under oppsett."
+      "already_in_progress": "Denne Thermex-hetten er allerede under oppsett.",
+      "old_address_answers": "Ventilatoren svarer på den gamle adressen, så ingenting er endret.",
+      "address_updated": "Den nye adressen til ventilatoren er lagret.",
+      "entry_removed": "Denne ventilatoren er ikke lenger satt opp i Home Assistant."
     },
     "flow_title": "Thermex-hette ({host})"
   },

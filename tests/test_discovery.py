@@ -2,7 +2,7 @@
 import json
 import re
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE
@@ -125,7 +125,7 @@ async def test_a_hood_added_by_hand_learns_its_mac_and_is_not_offered(hass):
     assert entry.data[CONF_HOST] == "10.0.1.203"
 
 
-@pytest.mark.parametrize("ip", ["127.0.0.1", "169.254.1.5", "224.0.0.1", "0.0.0.0", "fe80::1", "nonsense"])
+@pytest.mark.parametrize("ip", ["8.8.8.8", "127.0.0.1", "169.254.1.5", "224.0.0.1", "0.0.0.0", "fe80::1", "nonsense"])
 async def test_an_address_that_cannot_be_a_hood_is_refused(hass, ip):
     entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
 
@@ -136,36 +136,121 @@ async def test_an_address_that_cannot_be_a_hood_is_refused(hass, ip):
     assert entry.data[CONF_HOST] == "10.0.1.203"
 
 
-async def test_an_announcement_does_not_move_a_hood_that_still_answers_where_it_is(hass):
-    from unittest.mock import MagicMock
-
-    entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
-
-    with patch("custom_components.thermex_api.async_setup_entry", return_value=True),             patch("custom_components.thermex_api.async_unload_entry", return_value=True):
-        await hass.config_entries.async_setup(entry.entry_id)
-        entry.runtime_data = MagicMock(hub=MagicMock(available=True))
-        result = await discover(hass, seen(ip="10.0.1.66"))
-        await hass.async_block_till_done()
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
-    assert entry.data[CONF_HOST] == "10.0.1.203"  # the API password stays where it is
+@pytest.fixture
+def unload():
+    with patch("custom_components.thermex_api.async_unload_entry", return_value=True):
+        yield
 
 
-async def test_a_new_ip_address_from_the_router_is_followed(hass):
-    entry = existing(hass, host="10.0.1.203", mac=FORMATTED)
+async def loaded(hass, **hub) -> MockConfigEntry:
+    """A hood that is set up, with a connection that behaves as asked."""
+    entry = existing(hass, mac=FORMATTED)
+    await hass.config_entries.async_setup(entry.entry_id)
+    entry.runtime_data = MagicMock(
+        hub=MagicMock(**{"available": True, "send_request": AsyncMock(return_value={}), **hub})
+    )
+    return entry
 
-    with patch("custom_components.thermex_api.async_setup_entry", return_value=True) as setup, \
-            patch("custom_components.thermex_api.async_unload_entry", return_value=True):
-        await hass.config_entries.async_setup(entry.entry_id)
-        setup.reset_mock()
-        result = await discover(hass, seen(ip="10.0.1.77"))
-        await hass.async_block_till_done()
+
+async def test_an_announcement_does_not_move_a_hood_that_still_answers_where_it_is(hass, unload, connects):
+    entry = await loaded(hass)
+
+    result = await discover(hass, seen(ip="10.0.1.66"))
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "10.0.1.203"
+    connects.assert_not_awaited()
+
+
+async def test_a_new_address_is_used_only_after_the_user_confirms(hass, _setup, unload, connects):
+    entry = existing(hass, mac=FORMATTED)
+    hass.config_entries.async_update_entry(entry, title="10.0.1.203")
+
+    result = await discover(hass, seen(ip="10.0.1.77"))
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "moved"
+    assert result["description_placeholders"] == {"host": "10.0.1.77", "old_host": "10.0.1.203"}
+    assert entry.data[CONF_HOST] == "10.0.1.203"
+    connects.assert_not_awaited()  # the password has not left for the new address
+
+    _setup.reset_mock()
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "address_updated"
     assert entry.data[CONF_HOST] == "10.0.1.77"
-    setup.assert_awaited_once()  # reloaded with the new address
+    assert entry.title == "10.0.1.77"
+    connects.assert_awaited_once_with(hass, "10.0.1.77", "k")
+    _setup.assert_awaited_once()  # loaded with the new address
+
+
+@pytest.mark.parametrize("failure", [TimeoutError(), ConnectionError()])
+async def test_a_connection_that_only_looks_open_does_not_hide_the_new_address(hass, unload, failure):
+    await loaded(hass, send_request=AsyncMock(side_effect=failure))
+
+    result = await discover(hass, seen(ip="10.0.1.77"))
+
+    assert result["step_id"] == "moved"
+
+
+async def test_a_hood_that_is_back_before_the_user_confirms_is_not_moved(hass, unload, connects):
+    entry = await loaded(hass, available=False)
+    result = await discover(hass, seen(ip="10.0.1.77"))
+    entry.runtime_data.hub.available = True
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["reason"] == "old_address_answers"
+    assert entry.data[CONF_HOST] == "10.0.1.203"
+    connects.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error", ["invalid_auth", "cannot_connect"])
+async def test_a_new_address_that_does_not_accept_the_password_is_not_saved(hass, error):
+    entry = existing(hass, mac=FORMATTED)
+    result = await discover(hass, seen(ip="10.0.1.77"))
+
+    with patch("custom_components.thermex_api.config_flow._async_validate_connection", return_value=error):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["step_id"] == "moved"
+    assert result["errors"] == {"base": error}
+    assert entry.data[CONF_HOST] == "10.0.1.203"
+
+
+async def test_one_false_address_does_not_keep_the_real_one_from_being_shown(hass):
+    existing(hass, mac=FORMATTED)
+
+    first = await discover(hass, seen(ip="10.0.1.66"))
+    same = await discover(hass, seen(ip="10.0.1.66"))
+    second = await discover(hass, seen(ip="10.0.1.77"))
+
+    assert first["step_id"] == second["step_id"] == "moved"
+    assert same["reason"] == "already_in_progress"
+
+
+async def test_an_ignored_new_address_is_not_offered_again(hass):
+    existing(hass, mac=FORMATTED)
+    MockConfigEntry(
+        domain=DOMAIN, unique_id=f"{FORMATTED}_10.0.1.66", source=SOURCE_IGNORE, data={}
+    ).add_to_hass(hass)
+
+    result = await discover(hass, seen(ip="10.0.1.66"))
+
+    assert result["reason"] == "already_configured"
+
+
+async def test_a_card_for_a_removed_hood_does_nothing(hass, unload, connects):
+    entry = existing(hass, mac=FORMATTED)
+    result = await discover(hass, seen(ip="10.0.1.77"))
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["reason"] == "entry_removed"
+    connects.assert_not_awaited()
 
 
 async def test_an_unchanged_hood_is_not_reloaded(hass):

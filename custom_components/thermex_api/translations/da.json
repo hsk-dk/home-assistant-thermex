@@ -48,6 +48,10 @@
           "host": "Emhættens nye IP-adresse.",
           "api_key": "API-kodeordet, der er indstillet i Thermex-appen."
         }
+      },
+      "moved": {
+        "title": "Ny adresse til Thermex emhætten",
+        "description": "Emhætten, der er sat op på {old_host}, ser ud til at være flyttet til {host}. Send formularen for at sende API-kodeordet til {host} og bruge den adresse fremover. Hvis du ikke havde ventet det, så tjek først enhedslisten i din router."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Denne Thermex-emhætte er allerede konfigureret.",
       "reauth_successful": "Genautentificering lykkedes.",
       "reconfigure_successful": "Omkonfigurering lykkedes.",
-      "already_in_progress": "Denne Thermex-emhætte er allerede ved at blive sat op."
+      "already_in_progress": "Denne Thermex-emhætte er allerede ved at blive sat op.",
+      "old_address_answers": "Emhætten svarer på sin gamle adresse, så intet er ændret.",
+      "address_updated": "Emhættens nye adresse er gemt.",
+      "entry_removed": "Denne emhætte er ikke længere sat op i Home Assistant."
     },
     "flow_title": "Thermex-emhætte ({host})"
   },

@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -1116,3 +1117,18 @@ async def test_extending_a_timer_never_shows_no_timer(hass, entry, hood):
     unsubscribe()
 
     assert len(states) == 1 and states[0] != "unknown"
+
+
+async def test_an_announcement_is_checked_against_the_live_connection(hass, entry, hood):
+    mac = "aa:bb:cc:dd:ee:ff"
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "mac": mac})
+    await settle(hass, 1)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "dhcp"},
+        data=DhcpServiceInfo(ip="192.168.1.77", hostname="thermex-esp", macaddress="aabbccddeeff"),
+    )
+
+    assert result["reason"] == "already_configured"
+    assert entry.data["host"] == "127.0.0.1"

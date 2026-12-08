@@ -48,6 +48,10 @@
           "host": "Die neue IP-Adresse der Dunstabzugshaube.",
           "api_key": "Das in der Thermex-App festgelegte API-Passwort."
         }
+      },
+      "moved": {
+        "title": "Neue Adresse der Thermex Haube",
+        "description": "Die unter {old_host} eingerichtete Haube scheint nach {host} umgezogen zu sein. Bestätige, um das API-Passwort an {host} zu senden und ab jetzt diese Adresse zu verwenden. Wenn du das nicht erwartet hast, prüfe zuerst die Geräteliste deines Routers."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Diese Thermex-Dunstabzugshaube wurde bereits konfiguriert.",
       "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
       "reconfigure_successful": "Die Neukonfiguration war erfolgreich.",
-      "already_in_progress": "Diese Thermex-Dunstabzugshaube wird bereits eingerichtet."
+      "already_in_progress": "Diese Thermex-Dunstabzugshaube wird bereits eingerichtet.",
+      "old_address_answers": "Die Haube antwortet unter ihrer alten Adresse, deshalb wurde nichts geändert.",
+      "address_updated": "Die neue Adresse der Haube wurde gespeichert.",
+      "entry_removed": "Diese Haube ist nicht mehr in Home Assistant eingerichtet."
     },
     "flow_title": "Thermex-Dunstabzugshaube ({host})"
   },

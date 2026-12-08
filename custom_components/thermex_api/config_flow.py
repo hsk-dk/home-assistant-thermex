@@ -1,4 +1,5 @@
 """Config and options flow for Thermex API."""
+import asyncio
 import ipaddress
 import logging
 import re
@@ -34,6 +35,9 @@ from .const import (
 from .hub import ThermexAuthError, ThermexHub
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long the connection in use gets to prove that the hood is still there
+_PROBE_TIMEOUT = 5
 
 _HOSTNAME = re.compile(
     r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
@@ -98,6 +102,23 @@ async def _async_validate_connection(hass: HomeAssistant, host: str, api_key: st
     return None
 
 
+async def _async_still_answers(entry: ConfigEntry) -> bool:
+    """Whether the hood answers on the connection in use right now.
+
+    The connection can look open for a minute or two after the hood lost power, so
+    it is asked instead of trusted.
+    """
+    hub = getattr(getattr(entry, "runtime_data", None), "hub", None)
+    if entry.state is not ConfigEntryState.LOADED or hub is None or not hub.available:
+        return False
+    try:
+        async with asyncio.timeout(_PROBE_TIMEOUT):
+            await hub.send_request("status", {}, resend_if_lost=False)
+    except (ConnectionError, TimeoutError):
+        return False
+    return True
+
+
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Thermex API."""
     VERSION = 2
@@ -117,6 +138,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._discovered_host: str | None = None
         self._discovered_mac: str | None = None
+        self._moved_entry_id: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -166,7 +188,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         The hood has no serial number, but its MAC address identifies it. An existing
         hood is recognised by the MAC (and learns it the first time it is seen at its
-        known address), so a new IP address from the router is followed automatically.
+        known address). A DHCP announcement is not proof of identity, so a new address
+        is only used, and the API password only sent there, once the user has confirmed.
         """
         host = discovery_info.ip
         mac = format_mac(discovery_info.macaddress)
@@ -180,6 +203,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             or address.is_link_local
             or address.is_multicast
             or address.is_unspecified
+            or not address.is_private
         ):
             return self.async_abort(reason="invalid_discovery")
 
@@ -187,26 +211,25 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             known_mac = entry.data.get(CONF_MAC)
             same_address = await self._async_is_address(entry.data.get(CONF_HOST), host)
             if known_mac == mac or (known_mac is None and same_address):
-                # A DHCP announcement is not proof of identity: while the hood answers
-                # at the address we have, never move the entry (and the API password)
-                # to another address on the strength of it.
-                hub = getattr(getattr(entry, "runtime_data", None), "hub", None)
-                if (
-                    not same_address
-                    and entry.state is ConfigEntryState.LOADED
-                    and hub is not None
-                    and hub.available
-                ):
+                if same_address:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        # A host name that leads to this address is kept as it is
+                        data_updates={CONF_MAC: mac},
+                        reason="already_configured",
+                        reload_even_if_entry_is_unchanged=False,
+                    )
+                if await _async_still_answers(entry):
                     return self.async_abort(reason="already_configured")
-                return self.async_update_reload_and_abort(
-                    entry,
-                    # A host name that leads to this address is kept as it is
-                    data_updates=(
-                        {CONF_MAC: mac} if same_address else {CONF_HOST: host, CONF_MAC: mac}
-                    ),
-                    reason="already_configured",
-                    reload_even_if_entry_is_unchanged=False,
-                )
+                # One card for each address, so that a false announcement cannot keep
+                # the real one from being shown
+                await self.async_set_unique_id(f"{mac}_{host}")
+                self._abort_if_unique_id_configured()
+                self._discovered_host = host
+                self._discovered_mac = mac
+                self._moved_entry_id = entry.entry_id
+                self.context["title_placeholders"] = {"host": host}
+                return await self.async_step_moved()
 
         # Also stops a second flow for the same hood, and a hood the user has ignored.
         await self.async_set_unique_id(mac)
@@ -216,6 +239,49 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._discovered_mac = mac
         self.context["title_placeholders"] = {"host": host}
         return await self.async_step_discovery_confirm()
+
+    async def async_step_moved(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before a hood that is already set up is moved to a new address."""
+        assert self._discovered_host is not None and self._moved_entry_id is not None
+        entry = self.hass.config_entries.async_get_entry(self._moved_entry_id)
+        if entry is None:
+            return self.async_abort(reason="entry_removed")
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            if await _async_still_answers(entry):
+                return self.async_abort(reason="old_address_answers")
+            error = await _async_validate_connection(
+                self.hass, self._discovered_host, entry.data["api_key"]
+            )
+            if not error:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    title=(
+                        self._discovered_host
+                        if entry.title == entry.data[CONF_HOST]
+                        else entry.title
+                    ),
+                    data_updates={
+                        CONF_HOST: self._discovered_host,
+                        CONF_MAC: self._discovered_mac,
+                    },
+                    reason="address_updated",
+                )
+            errors["base"] = error
+
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="moved",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "host": self._discovered_host,
+                "old_host": entry.data[CONF_HOST],
+            },
+            errors=errors,
+        )
 
     async def async_step_discovery_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -278,10 +344,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = error
                 else:
                     new_data = {**entry.data, "host": host, "api_key": user_input["api_key"]}
-                    if host != entry.data["host"]:
-                        # The address of another hood: the MAC learned for the old one
-                        # would let its DHCP announcements move this entry back
-                        new_data.pop(CONF_MAC, None)
+                    # Learned again from the next announcement at this address. The old
+                    # one may belong to another device, even when the address is kept
+                    new_data.pop(CONF_MAC, None)
                     return self.async_update_reload_and_abort(
                         entry,
                         title=host if entry.title == entry.data["host"] else entry.title,
