@@ -1,5 +1,5 @@
 """Tests for RuntimeManager."""
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.util.dt import utcnow
@@ -263,7 +263,7 @@ class _Clock:
         self.t = t
 
     def __call__(self):
-        return MagicMock(timestamp=lambda: self.t)
+        return self.t
 
 
 class TestRuntimeCheckpoint:
@@ -274,7 +274,7 @@ class TestRuntimeCheckpoint:
         from unittest.mock import patch
 
         clock = _Clock()
-        with patch("custom_components.thermex_api.runtime_manager.utcnow", clock):
+        with patch("custom_components.thermex_api.runtime_manager.monotonic", clock):
             yield clock
 
     @pytest.fixture
@@ -360,3 +360,16 @@ class TestRuntimeCheckpoint:
         manager._store.async_load = AsyncMock(return_value={"delayed_off_at": "not a date"})
         await manager.load()
         assert manager.get_delayed_off() is None
+
+
+def test_a_clock_that_is_corrected_does_not_count_as_running_time():
+    manager = RuntimeManager(MagicMock())
+    with patch(
+        "custom_components.thermex_api.runtime_manager.utcnow",
+        side_effect=AssertionError("the wall clock must not be used for the running time"),
+    ):
+        manager.start()
+        manager.checkpoint()
+        manager.stop()
+
+        assert manager.get_runtime_hours() == 0.0

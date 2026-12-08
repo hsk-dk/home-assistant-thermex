@@ -2,7 +2,7 @@
 import asyncio
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -693,10 +693,10 @@ async def test_the_running_time_is_kept_over_a_reload_and_counted_again_afterwar
         t = 1_000_000.0
 
         def __call__(self):
-            return datetime.fromtimestamp(Clock.t, UTC)
+            return Clock.t
 
     hours = entity_id(hass, "sensor", "runtime_hours")
-    with patch("custom_components.thermex_api.runtime_manager.utcnow", Clock()):
+    with patch("custom_components.thermex_api.runtime_manager.monotonic", Clock()):
         await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
         await settle(hass)
         Clock.t += 3600.0
@@ -1132,3 +1132,51 @@ async def test_an_announcement_is_checked_against_the_live_connection(hass, entr
 
     assert result["reason"] == "already_configured"
     assert entry.data["host"] == "127.0.0.1"
+
+
+# --- Filter time while the hood is away -----------------------------------------------------
+
+
+async def test_the_filter_sensors_stay_while_the_hood_is_gone(hass, entry, hood):
+    hours = entity_id(hass, "sensor", "runtime_hours")
+    alert = entity_id(hass, "binary_sensor", "threshold_alert")
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        for ws in list(hood.sockets):
+            await ws.close()
+        await settle(hass, 1)
+
+        assert hass.states.get(entity_id(hass, "fan", "fan")).state == "unavailable"
+        assert hass.states.get(hours).state == "0.0"
+        assert hass.states.get(alert).state == "off"
+
+        # The days run out while nothing is heard from the hood
+        entry.runtime_data.runtime_manager._data["last_reset"] = (
+            dt_util.utcnow() - timedelta(days=400)
+        ).isoformat()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, seconds=1))
+        await hass.async_block_till_done()
+
+        assert hass.states.get(alert).state == "on"
+
+
+async def test_the_filter_time_can_be_reset_when_the_hood_was_never_reached(
+    hass, entry, hood, hass_storage
+):
+    fan_id = entity_id(hass, "fan", "fan")
+    key = f"{DOMAIN}_{entry.entry_id}_runtime.json"
+    entry.runtime_data.runtime_manager._data["runtime_hours"] = 12.0
+    with patch("custom_components.thermex_api.hub.DEFAULT_PORT", 1):
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_RETRY
+        assert hass_storage[key]["data"]["runtime_hours"] == 12.0
+
+        await hass.services.async_call(DOMAIN, "reset_runtime", {"entity_id": fan_id}, blocking=True)
+
+        assert hass_storage[key]["data"]["runtime_hours"] == 0.0
+        assert hass_storage[key]["data"]["last_reset"]
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN, "cancel_delayed_off", {"entity_id": fan_id}, blocking=True
+            )
+        await hass.config_entries.async_unload(entry.entry_id)

@@ -55,7 +55,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **The fan's attributes** (`runtime_hours`, `delayed_off_remaining` and so on) change while the fan runs (the running time moves every 36 seconds), so the fan's state changes regularly. In an automation that triggers on the fan, use `to:` or an `attribute:`, or it fires all the time.
 - **The delayed turn-off** survives a reload or restart of Home Assistant, but only if the fan is still running when Home Assistant is back; one that came due while Home Assistant was down is dropped, and the fan is left as it is. If the hood cannot be reached when the time comes, the turn-off is tried three times, 30 seconds apart.
 - **A delayed turn-off is cancelled** when the fan is turned off by other means (remote, app), and when it is turned on or up again (from Home Assistant or the remote). Turning it down keeps the timer.
-- **While the hood is offline** the `reset_runtime` and `cancel_delayed_off` actions still work; `start_delayed_off` gives an error.
+- **While the hood is offline** the filter sensors keep their values, and the `reset_runtime` and `cancel_delayed_off` actions still work; `start_delayed_off` gives an error. If the hood cannot be reached when Home Assistant starts (or the integration is reloaded), all entities are unavailable until it answers; `reset_runtime` still works.
 
 ### Services Available
 - `thermex_api.reset_runtime`: Reset filter runtime counter (also available as button entity)
@@ -173,7 +173,7 @@ sequence:
    - Check that Home Assistant can reach the hood on port 9999 (same network or routed)
    - Check that the hood software is at least version 1.30/1.10
 2. **Entities unavailable or connection drops**:
-   - Entities become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
+   - The fan and lights become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
    - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected
    - If the hood keeps closing the connection right after it opens (for instance while the Thermex app or another client holds it), the integration waits longer between attempts (5 seconds, doubling up to 60) and only logs at debug level after the first few; it goes back to normal as soon as a connection holds
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost

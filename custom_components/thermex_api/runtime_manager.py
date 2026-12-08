@@ -2,6 +2,7 @@
 import logging
 from collections.abc import Mapping
 from datetime import datetime
+from time import monotonic
 from typing import Any
 
 from homeassistant.helpers.storage import Store
@@ -124,15 +125,18 @@ class RuntimeManager:
         await self._store.async_save(dict(self._data))
 
     def start(self) -> None:
-        """Mark the start of a runtime session."""
-        self._data["last_start"] = utcnow().timestamp()
+        """Mark the start of a runtime session.
+
+        Measured on the monotonic clock: a clock that is corrected while the fan runs
+        (a host without a battery-backed clock) must not count as running time.
+        """
+        self._data["last_start"] = monotonic()
 
     def stop(self) -> None:
         """Mark the end of a runtime session and update total hours."""
-        now = utcnow().timestamp()
         last_start = self._data.get("last_start")
         if last_start:
-            run = max(0.0, now - last_start)  # a clock set back must not subtract time
+            run = max(0.0, monotonic() - last_start)
             self._data["runtime_hours"] = self._data.get("runtime_hours", 0.0) + run / 3600.0
             self._data["last_start"] = None
 
@@ -149,7 +153,7 @@ class RuntimeManager:
         last_start = self._data.get("last_start")
         if not last_start:
             return
-        now = utcnow().timestamp()
+        now = monotonic()
         run = max(0.0, now - last_start)
         self._data["runtime_hours"] = self._data.get("runtime_hours", 0.0) + run / 3600.0
         self._data["last_start"] = now
@@ -172,7 +176,7 @@ class RuntimeManager:
         # If fan is currently running, add current session time
         last_start = self._data.get("last_start")
         if last_start:
-            current_session = max(0.0, utcnow().timestamp() - last_start) / 3600.0
+            current_session = max(0.0, monotonic() - last_start) / 3600.0
             total_hours += current_session
             
         return round(total_hours, 2)

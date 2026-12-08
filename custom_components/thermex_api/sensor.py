@@ -102,6 +102,7 @@ class RuntimeHoursSensor(_RuntimeSensor):
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING  # a drop = the filter was reset
     _attr_translation_key = "thermex_sensor_runtime_hours"
+    _requires_connection = False  # counted and stored here
 
     def __init__(self, coordinator: ThermexCoordinator):
         super().__init__(coordinator)

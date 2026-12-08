@@ -3,14 +3,16 @@
 Thermex API binary sensor for the grease filter cleaning notice.
 """
 import logging
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
@@ -42,6 +44,17 @@ class ThermexFilterAlert(ThermexEntity, BinarySensorEntity):
         super().__init__(coordinator)
         self._runtime_manager = coordinator.runtime_manager
         self._attr_unique_id = f"{self._hub.unique_id}_threshold_alert"
+
+    async def async_added_to_hass(self) -> None:
+        """The days run out with the calendar, also while the hood sends nothing."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(self.hass, self._hourly, timedelta(hours=1))
+        )
+
+    @callback
+    def _hourly(self, _now: datetime) -> None:
+        self.async_write_ha_state()
 
     def _evaluate(self) -> dict[str, Any]:
         """Compare the runtime and the age of the filter with the thresholds."""
