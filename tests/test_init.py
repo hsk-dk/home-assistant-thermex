@@ -166,7 +166,7 @@ class TestSetupErrorMessages:
         hub.connect = AsyncMock(side_effect=OSError("down"))
         integration = MagicMock(version="1")
         with patch('custom_components.thermex_api.async_get_integration', return_value=integration), \
-             patch('custom_components.thermex_api.ThermexHub', return_value=hub):
+             patch('custom_components.thermex_api.ThermexHub', return_value=hub),              patch('custom_components.thermex_api.RuntimeManager', return_value=AsyncMock()):
             with pytest.raises(ConfigEntryNotReady) as exc:
                 await async_setup_entry(mock_hass, mock_config_entry)
 

@@ -201,6 +201,9 @@
     },
     "confirm_reset_runtime": {
       "message": "Tryck på knappen igen inom {seconds} sekunder för att bekräfta nollställning av filtertiden."
+    },
+    "cannot_read_runtime": {
+      "message": "Den sparade filtertiden kunde inte läsas. Den behålls och ett nytt försök görs."
     }
   },
   "issues": {

@@ -170,7 +170,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
     host = entry.data["host"]
     api_key = entry.data["api_key"]
 
-    # 1) Create and connect the Hub
+    # 1) Initialize & load the shared RuntimeManager
+    runtime_manager = RuntimeManager(_runtime_store(hass, entry))
+    try:
+        await runtime_manager.load()
+    except Exception as err:
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="cannot_read_runtime"
+        ) from err
+
+    # 2) Create and connect the Hub
     hub = ThermexHub(hass, host, api_key, entry.entry_id, entry.data.get(CONF_DEVICE_ID))
     try:
         await hub.connect()
@@ -194,10 +203,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
 
     # Anything below can fail; never leave the websocket open if setup aborts
     try:
-        # 2) Initialize & load the shared RuntimeManager
-        runtime_manager = RuntimeManager(_runtime_store(hass, entry))
-        await runtime_manager.load()
-
         # 3) The coordinator holds the hood's state; the first refresh fetches it
         coordinator = ThermexCoordinator(hass, entry, hub, runtime_manager)
         await coordinator.async_config_entry_first_refresh()

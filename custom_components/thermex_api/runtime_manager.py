@@ -54,9 +54,13 @@ class RuntimeManager:
         self._data: dict[str, Any] = {}
 
     async def load(self) -> None:
-        """Load runtime data from storage with validation."""
+        """Load runtime data from storage with validation.
+
+        An error from reading the file is passed on: carrying on with empty data
+        would overwrite the stored filter time with the next save.
+        """
+        data = await self._store.async_load()
         try:
-            data = await self._store.async_load()
             if data is None:
                 self._data = {}
                 _LOGGER.debug("No existing runtime data found, starting fresh")

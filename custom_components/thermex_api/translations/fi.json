@@ -201,6 +201,9 @@
     },
     "confirm_reset_runtime": {
       "message": "Paina painiketta uudelleen {seconds} sekunnin kuluessa vahvistaaksesi suodattimen ajan nollauksen."
+    },
+    "cannot_read_runtime": {
+      "message": "Tallennettua suodattimen käyttöaikaa ei voitu lukea. Se säilytetään, ja lukemista yritetään uudelleen."
     }
   },
   "issues": {
