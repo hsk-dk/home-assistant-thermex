@@ -29,7 +29,7 @@
       },
       "reauth_confirm": {
         "title": "Todenna Thermex-liesituuletin uudelleen",
-        "description": "API-salasana laitteelle {host} hylättiin. Anna nykyinen API-salasana.",
+        "description": "Osoitteessa {host} oleva liesituuletin hylkäsi API-salasanan. Anna nykyinen API-salasana.",
         "data": {
           "api_key": "API-salasana"
         },
@@ -55,17 +55,17 @@
       }
     },
     "error": {
-      "cannot_connect": "Yhteyttä ei voida muodostaa. Tarkista IP-osoite, että API on otettu käyttöön Thermex-sovelluksessa ja että Home Assistant tavoittaa liesikuvun portissa 9999.",
+      "cannot_connect": "Yhteyttä ei voida muodostaa. Tarkista IP-osoite ja varmista, että API on otettu käyttöön Thermex-sovelluksessa ja että Home Assistant tavoittaa liesituulettimen portissa 9999.",
       "invalid_auth": "Virheellinen API-salasana.",
       "host_in_use": "Toinen Thermex-liesituuletin käyttää jo tätä IP-osoitetta.",
       "invalid_host": "Anna IP-osoite tai isäntänimi ilman http://-etuliitettä, porttia tai polkua."
     },
     "abort": {
-      "invalid_discovery": "Laite ilmoitti osoitteen, joka ei voi kuulua Thermex-liesikuvulle.",
+      "invalid_discovery": "Laite ilmoitti osoitteen, joka ei voi kuulua Thermex-liesituulettimelle.",
       "already_configured": "Tämä Thermex-liesituuletin on jo määritetty.",
       "reauth_successful": "Uudelleentodennus onnistui.",
       "reconfigure_successful": "Uudelleenmääritys onnistui.",
-      "already_in_progress": "Tätä Thermex-liesituuletinta ollaan jo määrittämässä.",
+      "already_in_progress": "Tämän Thermex-liesituulettimen määritys on jo käynnissä.",
       "old_address_answers": "Liesituuletin vastaa vanhassa osoitteessaan, joten mitään ei muutettu.",
       "address_updated": "Liesituulettimen uusi osoite on tallennettu.",
       "entry_removed": "Tätä liesituuletinta ei ole enää määritetty Home Assistantiin."
@@ -85,7 +85,7 @@
         "data_description": {
           "enable_decolight": "Ota käyttöön, jos liesituulettimessasi on tunnelmavalo (Decolight).",
           "fan_alert_hours": "Puhaltimen käyttötunnit, joiden jälkeen puhdistusilmoitus annetaan.",
-          "fan_alert_days": "Päivien määrä suodatinajan viimeisestä nollauksesta, jonka jälkeen puhdistusilmoitus annetaan.",
+          "fan_alert_days": "Päivien määrä suodattimen käyttöajan viimeisestä nollauksesta, jonka jälkeen puhdistusilmoitus annetaan.",
           "fan_auto_off_delay": "Viivästetyn sammutuksen painikkeen ja toiminnon oletusviive minuutteina."
         },
         "description": "Suodatinilmoitus aktivoituu, kun JOKO käyttötuntien raja TAI päivien määrä nollauksesta ylittyy."
@@ -95,10 +95,10 @@
   "entity": {
     "sensor": {
       "thermex_sensor_last_reset": {
-        "name": "Rasvasuodattimen ajan viimeisin nollaus"
+        "name": "Rasvasuodattimen käyttöajan viimeisin nollaus"
       },
       "thermex_sensor_runtime_hours": {
-        "name": "Rasvasuodattimen käyttöaika viimeisimmästä nollauksesta"
+        "name": "Rasvasuodattimen käyttöaika viimeisimmän nollauksen jälkeen"
       },
       "thermex_sensor_connection_status": {
         "name": "Yhteyden tila",
@@ -110,10 +110,10 @@
         }
       },
       "thermex_sensor_delayed_turn_off": {
-        "name": "Viivästetyn sammutuksen aika"
+        "name": "Viivästetyn sammutuksen ajankohta"
       },
       "thermex_sensor_days_since_reset": {
-        "name": "Rasvasuodattimen päivät viimeisimmästä nollauksesta"
+        "name": "Päiviä rasvasuodattimen viimeisimmästä nollauksesta"
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Tunteja rasvasuodattimen puhdistukseen"
@@ -124,7 +124,7 @@
     },
     "button": {
       "thermex_button_reset_runtime": {
-        "name": "Nollaa suodattimen aika"
+        "name": "Nollaa suodattimen käyttöaika"
       },
       "thermex_button_delayed_turn_off": {
         "name": "Käynnistä viivästetty sammutus"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Liesituuletin",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Pois",
               "low": "Matala",
               "medium": "Keskitaso",
               "high": "Korkea",
@@ -159,7 +157,7 @@
         "name": "Valo"
       },
       "thermex_decolight": {
-        "name": "Koristevalo"
+        "name": "Tunnelmavalo"
       }
     }
   },
@@ -185,22 +183,22 @@
   },
   "exceptions": {
     "cannot_connect": {
-      "message": "Yhteyttä Thermex-liesituulettimeen osoitteessa {host} ei voi muodostaa. Tarkista IP-osoite ja että API on otettu käyttöön Thermex-sovelluksessa."
+      "message": "Yhteyttä Thermex-liesituulettimeen osoitteessa {host} ei voi muodostaa. Tarkista IP-osoite ja varmista, että API on otettu käyttöön Thermex-sovelluksessa."
     },
     "invalid_auth": {
       "message": "Thermex-liesituuletin osoitteessa {host} hylkäsi API-salasanan. Anna nykyinen salasana jatkaaksesi."
     },
     "request_rejected": {
-      "message": "Thermex-liesituuletin hylkäsi komennon (tila {status})."
+      "message": "Thermex-liesituuletin hylkäsi komennon (tilakoodi {status})."
     },
     "fan_not_running": {
-      "message": "Tuuletin ei käy, joten ei ole mitään sammutettavaa myöhemmin. Käynnistä tuuletin ensin."
+      "message": "Liesituuletin ei ole käynnissä, joten sammutusta ei voi ajastaa. Käynnistä liesituuletin ensin."
     },
     "fan_entity_not_found": {
-      "message": "Thermex-tuuletinentiteettiä ei löytynyt."
+      "message": "Thermex-liesituulettimen entiteettiä ei löytynyt."
     },
     "confirm_reset_runtime": {
-      "message": "Paina painiketta uudelleen {seconds} sekunnin kuluessa vahvistaaksesi suodattimen ajan nollauksen."
+      "message": "Paina painiketta uudelleen {seconds} sekunnin kuluessa vahvistaaksesi suodattimen käyttöajan nollauksen."
     },
     "cannot_read_runtime": {
       "message": "Tallennettua suodattimen käyttöaikaa ei voitu lukea. Se säilytetään, ja lukemista yritetään uudelleen."
@@ -209,7 +207,7 @@
   "issues": {
     "hood_offline": {
       "title": "Thermex-liesituuletin on offline-tilassa",
-      "description": "Thermex-liesituuletin osoitteessa {host} ei ole vastannut yli tuntiin. Tarkista, että liesituulettimessa on virta ja että se on yhdistetty verkkoosi, että API on otettu käyttöön Thermex-sovelluksessa ja että IP-osoite ei ole muuttunut (jos on, käytä integraation Määritä uudelleen -toimintoa). Ilmoitus poistuu itsestään, kun liesituuletin on taas yhteydessä."
+      "description": "Thermex-liesituuletin osoitteessa {host} ei ole vastannut yli tuntiin. Tarkista, että liesituulettimessa on virta ja että se on yhdistetty verkkoosi, että API on otettu käyttöön Thermex-sovelluksessa ja että IP-osoite ei ole muuttunut (jos on, käytä integraation Uudelleenmääritä-toimintoa). Ilmoitus poistuu itsestään, kun liesituuletin on taas yhteydessä."
     }
   }
 }

@@ -7,12 +7,12 @@
         "data": {
           "host": "Hood IP address",
           "api_key": "API password",
-          "enable_decolight": "Activate Ambient light"
+          "enable_decolight": "Enable Decolight"
         },
         "data_description": {
           "host": "The IP address of the hood on your network.",
           "api_key": "The API password set in the Thermex app.",
-          "enable_decolight": "Turn on if your hood model has the Decolight ambient light."
+          "enable_decolight": "Turn on if your hood has the Decolight (ambient light)."
         }
       },
       "discovery_confirm": {
@@ -20,11 +20,11 @@
         "description": "A Thermex hood was found at {host}. Enter its API password.",
         "data": {
           "api_key": "API password",
-          "enable_decolight": "Activate Ambient light"
+          "enable_decolight": "Enable Decolight"
         },
         "data_description": {
           "api_key": "The API password set in the Thermex app.",
-          "enable_decolight": "Turn on if your hood model has the Decolight ambient light."
+          "enable_decolight": "Turn on if your hood has the Decolight (ambient light)."
         }
       },
       "reauth_confirm": {
@@ -77,13 +77,13 @@
       "init": {
         "title": "Thermex options",
         "data": {
-          "enable_decolight": "Activate Ambient light",
+          "enable_decolight": "Enable Decolight",
           "fan_alert_hours": "Grease filter cleaning notice after (runtime hours)",
           "fan_alert_days": "Grease filter cleaning notice after (days since reset)",
           "fan_auto_off_delay": "Delayed turn-off timer (minutes)"
         },
         "data_description": {
-          "enable_decolight": "Turn on if your hood model has the Decolight ambient light.",
+          "enable_decolight": "Turn on if your hood has the Decolight (ambient light).",
           "fan_alert_hours": "Runtime hours of the fan after which the cleaning notice is raised.",
           "fan_alert_days": "Days since the filter time was last reset after which the cleaning notice is raised.",
           "fan_auto_off_delay": "Default delay, in minutes, for the delayed turn-off button and action."
@@ -95,13 +95,13 @@
   "entity": {
     "sensor": {
       "thermex_sensor_last_reset": {
-        "name": "Last grease filter time reset"
+        "name": "Grease filter last reset"
       },
       "thermex_sensor_runtime_hours": {
         "name": "Grease filter runtime since last reset"
       },
       "thermex_sensor_connection_status": {
-        "name": "Connection Status",
+        "name": "Connection status",
         "state": {
           "connected": "Connected",
           "disconnected": "Disconnected",
@@ -110,7 +110,7 @@
         }
       },
       "thermex_sensor_delayed_turn_off": {
-        "name": "Delayed Turn-Off Time"
+        "name": "Delayed turn-off time"
       },
       "thermex_sensor_days_since_reset": {
         "name": "Grease filter days since last reset"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Hood",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Off",
               "low": "Low",
               "medium": "Medium",
               "high": "High",
@@ -165,7 +163,7 @@
   },
   "services": {
     "reset_runtime": {
-      "name": "Reset filter runtime",
+      "name": "Reset filter time",
       "description": "Reset the Thermex fan's runtime counter to zero."
     },
     "start_delayed_off": {

@@ -5,7 +5,7 @@
         "title": "Forbind til Thermex-emhætten",
         "description": "Indtast Thermex-emhættens IP-adresse og API-kodeord.",
         "data": {
-          "host": "Emhætte IP-adresse",
+          "host": "Emhættens IP-adresse",
           "api_key": "API-kodeord",
           "enable_decolight": "Aktivér dekorationslys"
         },
@@ -38,10 +38,10 @@
         }
       },
       "reconfigure": {
-        "title": "Omkonfigurer Thermex-emhætte",
+        "title": "Genkonfigurér Thermex-emhætte",
         "description": "Skift IP-adresse eller API-kodeord for denne emhætte.",
         "data": {
-          "host": "Emhætte IP-adresse",
+          "host": "Emhættens IP-adresse",
           "api_key": "API-kodeord"
         },
         "data_description": {
@@ -50,7 +50,7 @@
         }
       },
       "moved": {
-        "title": "Ny adresse til Thermex emhætten",
+        "title": "Ny adresse til Thermex-emhætten",
         "description": "Emhætten, der er sat op på {old_host}, ser ud til at være flyttet til {host}. Send formularen for at sende API-kodeordet til {host} og bruge den adresse fremover. Hvis du ikke havde ventet det, så tjek først enhedslisten i din router."
       }
     },
@@ -64,7 +64,7 @@
       "invalid_discovery": "Enheden meldte en adresse, der ikke kan være en Thermex-emhætte.",
       "already_configured": "Denne Thermex-emhætte er allerede konfigureret.",
       "reauth_successful": "Genautentificering lykkedes.",
-      "reconfigure_successful": "Omkonfigurering lykkedes.",
+      "reconfigure_successful": "Genkonfigurering lykkedes.",
       "already_in_progress": "Denne Thermex-emhætte er allerede ved at blive sat op.",
       "old_address_answers": "Emhætten svarer på sin gamle adresse, så intet er ændret.",
       "address_updated": "Emhættens nye adresse er gemt.",
@@ -78,8 +78,8 @@
         "title": "Thermex-indstillinger",
         "data": {
           "enable_decolight": "Aktivér dekorationslys",
-          "fan_alert_hours": "Filter rengøringsadvarsel efter (driftstimer)",
-          "fan_alert_days": "Filter rengøringsadvarsel efter (dage siden nulstilling)",
+          "fan_alert_hours": "Advarsel om rengøring af fedtfilter efter (driftstimer)",
+          "fan_alert_days": "Advarsel om rengøring af fedtfilter efter (dage siden nulstilling)",
           "fan_auto_off_delay": "Timer for forsinket slukning (minutter)"
         },
         "data_description": {
@@ -95,7 +95,7 @@
   "entity": {
     "sensor": {
       "thermex_sensor_last_reset": {
-        "name": "Sidste nulstilling af filtertid"
+        "name": "Seneste nulstilling af filtertid"
       },
       "thermex_sensor_runtime_hours": {
         "name": "Driftstimer for fedtfilter siden nulstilling"
@@ -113,7 +113,7 @@
         "name": "Tidspunkt for forsinket slukning"
       },
       "thermex_sensor_days_since_reset": {
-        "name": "Dage for fedtfilter siden nulstilling"
+        "name": "Dage siden nulstilling af fedtfilter"
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Timer til rengøring af fedtfilter"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Emhætte",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Slukket",
               "low": "Lav",
               "medium": "Mellem",
               "high": "Høj",
@@ -165,12 +163,12 @@
   },
   "services": {
     "reset_runtime": {
-      "name": "Nulstil filter driftstid",
+      "name": "Nulstil filtertid",
       "description": "Nulstil Thermex-emhættens driftstidstæller til nul."
     },
     "start_delayed_off": {
       "name": "Start forsinket slukning",
-      "description": "Start forsinket slukning-timer for Thermex-emhætten.",
+      "description": "Starter timeren for forsinket slukning af Thermex-emhætten.",
       "fields": {
         "minutes": {
           "name": "Minutter",
@@ -180,7 +178,7 @@
     },
     "cancel_delayed_off": {
       "name": "Annuller forsinket slukning",
-      "description": "Annuller forsinket slukning-timer for Thermex-emhætten."
+      "description": "Annullerer timeren for forsinket slukning af Thermex-emhætten."
     }
   },
   "exceptions": {
@@ -197,7 +195,7 @@
       "message": "Emhætten kører ikke, så der er intet at slukke senere. Start emhætten først."
     },
     "fan_entity_not_found": {
-      "message": "Thermex-emhætteentiteten blev ikke fundet."
+      "message": "Thermex-emhættens entitet blev ikke fundet."
     },
     "confirm_reset_runtime": {
       "message": "Tryk på knappen igen inden for {seconds} sekunder for at bekræfte nulstilling af filtertiden."
@@ -209,7 +207,7 @@
   "issues": {
     "hood_offline": {
       "title": "Thermex-emhætten er offline",
-      "description": "Thermex-emhætten på {host} har ikke svaret i over en time. Tjek, at emhætten har strøm og er forbundet til dit netværk, at API'et er slået til i Thermex-appen, og at IP-adressen ikke er ændret (brug i så fald Omkonfigurer på integrationen). Beskeden forsvinder af sig selv, når emhætten er forbundet igen."
+      "description": "Thermex-emhætten på {host} har ikke svaret i over en time. Tjek, at emhætten har strøm og er forbundet til dit netværk, at API'et er slået til i Thermex-appen, og at IP-adressen ikke er ændret (brug i så fald Genkonfigurér på integrationen). Beskeden forsvinder af sig selv, når emhætten er forbundet igen."
     }
   }
 }

@@ -50,25 +50,25 @@
         }
       },
       "moved": {
-        "title": "Ny adresse til Thermex ventilatoren",
-        "description": "Ventilatoren som er satt opp på {old_host} ser ut til å ha flyttet til {host}. Send skjemaet for å sende API-passordet til {host} og bruke den adressen fra nå av. Hvis du ikke ventet dette, sjekk først enhetslisten i ruteren din."
+        "title": "Ny adresse til Thermex-hetten",
+        "description": "Hetten som er satt opp på {old_host} ser ut til å ha flyttet til {host}. Send skjemaet for å sende API-passordet til {host} og bruke den adressen fra nå av. Hvis du ikke ventet dette, sjekk først enhetslisten i ruteren din."
       }
     },
     "error": {
-      "cannot_connect": "Kan ikke koble til. Kontroller IP-adressen, at API-et er slått på i Thermex-appen, og at Home Assistant når ventilatoren på port 9999.",
+      "cannot_connect": "Kan ikke koble til. Kontroller IP-adressen, at API-et er slått på i Thermex-appen, og at Home Assistant når hetten på port 9999.",
       "invalid_auth": "Ugyldig API-passord.",
       "host_in_use": "Denne IP-adressen brukes allerede av en annen Thermex-hette.",
       "invalid_host": "Skriv inn en IP-adresse eller et vertsnavn uten http://, port eller sti."
     },
     "abort": {
-      "invalid_discovery": "Enheten meldte en adresse som ikke kan være en Thermex-ventilator.",
+      "invalid_discovery": "Enheten meldte en adresse som ikke kan være en Thermex-hette.",
       "already_configured": "Denne Thermex-hetten er allerede konfigurert.",
       "reauth_successful": "Ny autentisering var vellykket.",
       "reconfigure_successful": "Rekonfigureringen var vellykket.",
       "already_in_progress": "Denne Thermex-hetten er allerede under oppsett.",
-      "old_address_answers": "Ventilatoren svarer på den gamle adressen, så ingenting er endret.",
-      "address_updated": "Den nye adressen til ventilatoren er lagret.",
-      "entry_removed": "Denne ventilatoren er ikke lenger satt opp i Home Assistant."
+      "old_address_answers": "Hetten svarer på den gamle adressen, så ingenting er endret.",
+      "address_updated": "Den nye adressen til hetten er lagret.",
+      "entry_removed": "Denne hetten er ikke lenger satt opp i Home Assistant."
     },
     "flow_title": "Thermex-hette ({host})"
   },
@@ -110,7 +110,7 @@
         }
       },
       "thermex_sensor_delayed_turn_off": {
-        "name": "Forsinket avslåingstid"
+        "name": "Tidspunkt for forsinket avslåing"
       },
       "thermex_sensor_days_since_reset": {
         "name": "Dager siden siste tilbakestilling av fettfilter"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Kjøkkenhette",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Av",
               "low": "Lav",
               "medium": "Middels",
               "high": "Høy",
@@ -165,7 +163,7 @@
   },
   "services": {
     "reset_runtime": {
-      "name": "Tilbakestill filter driftstid",
+      "name": "Tilbakestill filtertid",
       "description": "Tilbakestill driftstidstelleren for Thermex-hetten til null."
     },
     "start_delayed_off": {
@@ -200,7 +198,7 @@
       "message": "Thermex-vifteentiteten ble ikke funnet."
     },
     "confirm_reset_runtime": {
-      "message": "Trykk på knappen igjen innen {seconds} sekunder for å bekrefte nullstilling av filtertiden."
+      "message": "Trykk på knappen igjen innen {seconds} sekunder for å bekrefte tilbakestilling av filtertiden."
     },
     "cannot_read_runtime": {
       "message": "Den lagrede filtertiden kunne ikke leses. Den beholdes, og det prøves på nytt."
@@ -209,7 +207,7 @@
   "issues": {
     "hood_offline": {
       "title": "Thermex-hetten er frakoblet",
-      "description": "Thermex-hetten på {host} har ikke svart på over en time. Sjekk at hetten har strøm og er koblet til nettverket ditt, at API-et er slått på i Thermex-appen, og at IP-adressen ikke er endret (bruk i så fall Konfigurer på nytt på integrasjonen). Varselet forsvinner av seg selv når hetten er tilkoblet igjen."
+      "description": "Thermex-hetten på {host} har ikke svart på over en time. Sjekk at hetten har strøm og er koblet til nettverket ditt, at API-et er slått på i Thermex-appen, og at IP-adressen ikke er endret (bruk i så fall Rekonfigurer på integrasjonen). Varselet forsvinner av seg selv når hetten er tilkoblet igjen."
     }
   }
 }
