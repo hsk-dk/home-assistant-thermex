@@ -134,7 +134,7 @@ class ThermexCoordinator(DataUpdateCoordinator[ThermexState]):
             changed = True
 
         if changed:
-            self.hass.async_create_task(runtime.save())
+            runtime.schedule_save()
 
     async def async_reset_runtime(self) -> None:
         """Reset the filter counter (a running fan keeps being counted)."""

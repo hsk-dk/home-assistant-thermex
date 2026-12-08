@@ -90,18 +90,17 @@ class TestRuntimeCounting:
         coord._handle_status(ON)
         runtime.get_last_preset.return_value = "medium"  # as stored by the first update
         runtime.start.reset_mock()
-        runtime.save.reset_mock()
-        coord.hass.async_create_task.reset_mock()
+        runtime.schedule_save.reset_mock()
 
         coord._handle_status(ON)
 
         runtime.start.assert_not_called()
-        coord.hass.async_create_task.assert_not_called()
+        runtime.schedule_save.assert_not_called()
 
     def test_changes_are_saved(self, coord, runtime):
         coord._handle_status(ON)
 
-        coord.hass.async_create_task.assert_called_once()
+        runtime.schedule_save.assert_called_once()
 
     def test_first_ever_run_records_the_reset_date_and_keeps_counting(self, coord, runtime):
         runtime.get_last_reset.return_value = None
