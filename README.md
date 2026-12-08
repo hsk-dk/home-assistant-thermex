@@ -104,8 +104,9 @@ If the hood gets a new IP address (or you change the API password in the Thermex
 automations are kept: they are identified by an internal ID, not by the IP address. If the hood
 rejects the stored password, Home Assistant also offers a re-authentication prompt.
 
-A hood that was found by discovery is recognised by its MAC address, so a new IP address handed out by
-your router is picked up automatically (the integration reloads with the new address). A hood added
+A hood that was found by discovery is recognised by its MAC address. When your router gives it a new IP
+address, Home Assistant shows it under **Settings → Devices & Services** and asks you to confirm before
+it sends the API password to the new address. A hood added
 by hand learns its MAC address the first time Home Assistant sees it on the network. Discovery relies
 on the DHCP messages Home Assistant can see, so it needs Home Assistant to be on the same network as
 the hood; if it is not offered, add the hood manually.

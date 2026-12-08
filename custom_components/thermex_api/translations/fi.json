@@ -48,6 +48,10 @@
           "host": "Liesituulettimen uusi IP-osoite.",
           "api_key": "Thermex-sovelluksessa asetettu API-salasana."
         }
+      },
+      "moved": {
+        "title": "Thermex-liesituulettimen uusi osoite",
+        "description": "Osoitteeseen {old_host} määritetty liesituuletin näyttää siirtyneen osoitteeseen {host}. Lähetä lomake, niin API-salasana lähetetään osoitteeseen {host} ja osoitetta käytetään tästä eteenpäin. Jos et odottanut tätä, tarkista ensin reitittimesi laiteluettelo."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Tämä Thermex-liesituuletin on jo määritetty.",
       "reauth_successful": "Uudelleentodennus onnistui.",
       "reconfigure_successful": "Uudelleenmääritys onnistui.",
-      "already_in_progress": "Tätä Thermex-liesituuletinta ollaan jo määrittämässä."
+      "already_in_progress": "Tätä Thermex-liesituuletinta ollaan jo määrittämässä.",
+      "old_address_answers": "Liesituuletin vastaa vanhassa osoitteessaan, joten mitään ei muutettu.",
+      "address_updated": "Liesituulettimen uusi osoite on tallennettu.",
+      "entry_removed": "Tätä liesituuletinta ei ole enää määritetty Home Assistantiin."
     },
     "flow_title": "Thermex-liesituuletin ({host})"
   },

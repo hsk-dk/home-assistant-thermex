@@ -48,6 +48,10 @@
           "host": "The new IP address of the hood.",
           "api_key": "The API password set in the Thermex app."
         }
+      },
+      "moved": {
+        "title": "New address for the Thermex hood",
+        "description": "The hood set up at {old_host} seems to have moved to {host}. Submit to send its API password to {host} and use that address from now on. If you did not expect this, check your router's device list first."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "This Thermex hood has already been configured.",
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Reconfiguration was successful.",
-      "already_in_progress": "This Thermex hood is already being set up."
+      "already_in_progress": "This Thermex hood is already being set up.",
+      "old_address_answers": "The hood answers at its old address, so nothing was changed.",
+      "address_updated": "The new address of the hood has been saved.",
+      "entry_removed": "This hood is no longer set up in Home Assistant."
     },
     "flow_title": "Thermex Hood ({host})"
   },

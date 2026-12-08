@@ -48,6 +48,10 @@
           "host": "La nueva dirección IP de la campana.",
           "api_key": "La contraseña de la API establecida en la aplicación de Thermex."
         }
+      },
+      "moved": {
+        "title": "Nueva dirección de la campana Thermex",
+        "description": "La campana configurada en {old_host} parece haberse movido a {host}. Envía el formulario para mandar su contraseña de la API a {host} y usar esa dirección a partir de ahora. Si no lo esperabas, comprueba primero la lista de dispositivos de tu router."
       }
     },
     "error": {
@@ -61,7 +65,10 @@
       "already_configured": "Esta campana Thermex ya está configurada.",
       "reauth_successful": "La reautenticación se realizó correctamente.",
       "reconfigure_successful": "La reconfiguración se realizó correctamente.",
-      "already_in_progress": "Esta campana Thermex ya se está configurando."
+      "already_in_progress": "Esta campana Thermex ya se está configurando.",
+      "old_address_answers": "La campana responde en su dirección anterior, así que no se ha cambiado nada.",
+      "address_updated": "Se ha guardado la nueva dirección de la campana.",
+      "entry_removed": "Esta campana ya no está configurada en Home Assistant."
     },
     "flow_title": "Campana Thermex ({host})"
   },

@@ -275,7 +275,8 @@ async def test_reconfigure_to_another_address_forgets_the_learned_mac(hass, conn
     assert entry.data["host"] == "192.168.1.200"
 
 
-async def test_reconfigure_with_the_same_address_keeps_the_mac(hass, connects):
+async def test_reconfigure_forgets_the_mac_even_for_the_same_address(hass, connects):
+    """It may have been learned from another device announcing the hood's address."""
     entry = make_entry(hass)
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, "mac": "44:17:93:aa:bb:cc"}
@@ -286,7 +287,7 @@ async def test_reconfigure_with_the_same_address_keeps_the_mac(hass, connects):
         result["flow_id"], {"host": "192.168.1.100", "api_key": "new"}
     )
 
-    assert entry.data["mac"] == "44:17:93:aa:bb:cc"
+    assert "mac" not in entry.data
 
 
 async def test_the_host_is_trimmed(hass, connects):
