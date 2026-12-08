@@ -103,11 +103,12 @@ class DelayedOffManager:
         self._cancel_timers()
 
         delay = self.delay_minutes if minutes is None else minutes
-        scheduled = dt_util.now() + timedelta(minutes=delay)
+        # In UTC: arithmetic on local times is an hour off when the clocks change
+        scheduled = dt_util.utcnow() + timedelta(minutes=delay)
         _LOGGER.info(
             "Starting delayed turn-off: %d minutes (until %s)",
             delay,
-            scheduled.strftime("%H:%M"),
+            dt_util.as_local(scheduled).strftime("%H:%M"),
         )
         # Remember it, so a reload or restart does not silently drop the timer
         self._runtime_manager.set_delayed_off(scheduled)
@@ -154,7 +155,7 @@ class DelayedOffManager:
         due = self._runtime_manager.get_delayed_off()
         if due is None:
             return
-        now = dt_util.now()
+        now = dt_util.utcnow()
         if (
             now < due <= now + timedelta(minutes=MAX_DELAYED_OFF_MINUTES)
             and self._fan_running()
@@ -173,7 +174,7 @@ class DelayedOffManager:
     @callback
     def _arm(self, scheduled: datetime) -> None:
         """Schedule the turn-off (and the minute countdown) for the given time."""
-        seconds = max(0.0, (scheduled - dt_util.now()).total_seconds())
+        seconds = max(0.0, (scheduled - dt_util.utcnow()).total_seconds())
         self._attempt = 0
         self.active = True
         self.remaining = max(1, math.ceil(seconds / 60))

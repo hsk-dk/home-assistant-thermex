@@ -112,9 +112,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _handle(call: ServiceCall) -> None:
         action = FAN_ACTIONS[call.service][0]
         for entry in await _targeted_entries(hass, call):
-            if entry.state is not ConfigEntryState.LOADED:
+            if entry.state is ConfigEntryState.LOADED:
+                await action(entry.runtime_data.coordinator, call.data)
+            elif call.service == "reset_runtime" and entry.state is ConfigEntryState.SETUP_RETRY:
+                # The hood was not there at startup, e.g. unplugged to clean the filter
+                await _reset_stored_runtime(hass, entry)
+            else:
                 raise _cannot_connect(entry.data["host"])
-            await action(entry.runtime_data.coordinator, call.data)
 
     for name, (_action, fields) in FAN_ACTIONS.items():
         hass.services.async_register(
@@ -148,6 +152,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ThermexConfigEntry) ->
 def _runtime_store(hass: HomeAssistant, entry: ThermexConfigEntry) -> Store[dict[str, Any]]:
     """Where the filter time of one entry is kept."""
     return Store(hass, STORAGE_VERSION, RUNTIME_STORAGE_FILE.format(entry_id=entry.entry_id))
+
+
+async def _reset_stored_runtime(hass: HomeAssistant, entry: ThermexConfigEntry) -> None:
+    """Reset the filter time of an entry that is not loaded."""
+    runtime_manager = RuntimeManager(_runtime_store(hass, entry))
+    await runtime_manager.load()
+    runtime_manager.reset()
+    await runtime_manager.save()
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> bool:

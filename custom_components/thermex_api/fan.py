@@ -5,6 +5,7 @@ from typing import Any
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 from homeassistant.util.percentage import (
     ordered_list_item_to_percentage,
     percentage_to_ordered_list_item,
@@ -100,7 +101,9 @@ class ThermexFan(ThermexEntity, FanEntity):
             "delayed_off_delay": self._delayed_off.delay_minutes,
         }
         if self._delayed_off.scheduled_time:
-            attributes["delayed_off_scheduled_time"] = self._delayed_off.scheduled_time.isoformat()
+            attributes["delayed_off_scheduled_time"] = dt_util.as_local(
+                self._delayed_off.scheduled_time
+            ).isoformat()
         return attributes
 
     async def async_added_to_hass(self) -> None:

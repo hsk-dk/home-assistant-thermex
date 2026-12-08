@@ -331,3 +331,22 @@ async def test_an_off_while_the_timer_is_being_started_cancels_it(manager, runti
     await manager.async_start(5)
 
     mock_hass.async_create_task.assert_called_once()
+
+
+@pytest.mark.parametrize("start", ["2026-10-25 00:55:00+00:00", "2026-10-25 01:30:00+00:00"])
+async def test_the_turn_off_time_is_right_when_the_clocks_change(
+    manager, runtime, timers, freezer, start
+):
+    """Autumn in Denmark: the hour from 02:00 to 03:00 happens twice."""
+    zone = dt_util.get_time_zone("Europe/Copenhagen")
+    freezer.move_to(start)
+    original = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(zone)
+    try:
+        await manager.async_start(10)
+
+        assert manager.scheduled_time - dt_util.utcnow() == timedelta(minutes=10)
+        assert runtime.get_delayed_off() - dt_util.utcnow() == timedelta(minutes=10)
+        assert timers[0][0] == 600  # seconds until the turn-off
+    finally:
+        dt_util.set_default_time_zone(original)
