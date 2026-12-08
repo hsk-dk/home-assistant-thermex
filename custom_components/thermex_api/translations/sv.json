@@ -41,7 +41,7 @@
         "title": "Konfigurera om Thermex-fläkten",
         "description": "Ändra IP-adress eller API-lösenord för den här fläkten.",
         "data": {
-          "host": "Köksfläktens IP address",
+          "host": "Köksfläktens IP-adress",
           "api_key": "API-lösenord"
         },
         "data_description": {
@@ -50,7 +50,7 @@
         }
       },
       "moved": {
-        "title": "Ny adress till Thermex fläkten",
+        "title": "Ny adress till Thermex-fläkten",
         "description": "Fläkten som är konfigurerad på {old_host} verkar ha flyttat till {host}. Skicka formuläret för att skicka API-lösenordet till {host} och använda den adressen från och med nu. Om du inte väntade dig detta, kontrollera först enhetslistan i din router."
       }
     },
@@ -98,7 +98,7 @@
         "name": "Senaste nollställning av filtertiden"
       },
       "thermex_sensor_runtime_hours": {
-        "name": "Filter driftstimmar sedan senaste nollställning"
+        "name": "Fettfiltrets drifttid sedan senaste nollställning"
       },
       "thermex_sensor_connection_status": {
         "name": "Anslutningsstatus",
@@ -113,7 +113,7 @@
         "name": "Tidpunkt för fördröjd avstängning"
       },
       "thermex_sensor_days_since_reset": {
-        "name": "Filter dagar sedan senaste nollställning"
+        "name": "Dagar sedan fettfiltret nollställdes"
       },
       "thermex_sensor_hours_until_cleaning": {
         "name": "Timmar till rengöring av fettfilter"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Köksfläkt",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Av",
               "low": "Låg",
               "medium": "Medel",
               "high": "Hög",
@@ -165,7 +163,7 @@
   },
   "services": {
     "reset_runtime": {
-      "name": "Återställ filter driftstid",
+      "name": "Nollställ filtertid",
       "description": "Nollställ driftstidsräknaren för Thermex-fläkten."
     },
     "start_delayed_off": {
@@ -174,7 +172,7 @@
       "fields": {
         "minutes": {
           "name": "Minuter",
-          "description": "Hur länge det väntas, i minuter (1-120). Fördröjningen från inställningarna används om fältet utelämnas."
+          "description": "Väntetid i minuter (1-120). Fördröjningen från inställningarna används om fältet utelämnas."
         }
       }
     },

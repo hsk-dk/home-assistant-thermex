@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Campana",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Apagada",
               "low": "Baja",
               "medium": "Media",
               "high": "Alta",

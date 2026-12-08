@@ -35,9 +35,9 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 ### Adding the integration
 
 1. Download the integration. Home Assistant 2026.11 and newer then opens the setup by itself (if a repair asks for a restart, restart first). With HACS on earlier versions, restart Home Assistant. If the setup is not open, go to Settings → Devices & Services → Add Integration → **Thermex Hood**. After an update, always restart.
-2. Enter your extractor hood IP address and API password, and tick **Activate Ambient light** if your model has the Decolight (it can be changed later under Configure). If Home Assistant sees the hood on your network (it announces itself as `Thermex-ESP`), it is offered automatically under **Discovered**, and only the API password is needed.
+2. Enter your extractor hood IP address and API password, and tick **Enable Decolight** if your model has the Decolight (it can be changed later under Configure). If Home Assistant sees the hood on your network (it announces itself as `Thermex-ESP`), it is offered automatically under **Discovered**, and only the API password is needed.
 3. Optionally change the options later under **Configure** on the integration entry:
-   - **Activate Ambient light**: turns the Decolight controls on (if your model supports it)
+   - **Enable Decolight**: turns the Decolight controls on (if your model supports it)
    - **Grease filter cleaning notice after (runtime hours)**: 1-1000 hours (default: 30)
    - **Grease filter cleaning notice after (days since reset)**: 1-365 days (default: 90)
    - **Delayed turn-off timer (minutes)**: 1-120 minutes (default: 10)
@@ -57,7 +57,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **Runtime Tracking**: Persistent filter runtime tracking with reset functionality
 - **Dual Filter Alerts**: Monitor both runtime hours (default: 30h) and days since reset (default: 90 days)
 - **Automatic Reconnection**: Built-in watchdog monitors connection and automatically reconnects on failures
-- **Real-time Updates**: Push notifications for all state changes via WebSocket
+- **Real-time Updates**: The hood pushes every state change over WebSocket
 - **Diagnostic Support**: Built-in diagnostics for troubleshooting (Settings → Devices → Thermex Hood → Download Diagnostics)
 - **Multi-language Support**: Full localisation in English, Danish, Swedish, Norwegian, Finnish, German and Spanish
 
@@ -69,7 +69,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
   - Days until the next cleaning (counts down from the days threshold; the cleaning notice goes on when either the hours or the days run out)
   - Connection status (diagnostic, disabled by default)
   - Last reset time, and days since it
-  - Delayed turn-off timer status
+  - Delayed turn-off time (when the fan will be switched off)
 - **Binary Sensor**: Filter cleaning alert (hours and days thresholds)
 - **Buttons**: 
   - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Home Assistant records the first press as a press of the button, so the button's own timestamp is not proof of a reset; the "Last grease filter time reset" sensor is. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
@@ -87,7 +87,7 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 - **While the hood is offline** the filter sensors keep their values, and the `reset_runtime` and `cancel_delayed_off` actions still work; `start_delayed_off` gives an error. If the hood cannot be reached when Home Assistant starts (or the integration is reloaded), all entities are unavailable until it answers; `reset_runtime` still works.
 
 ### Services Available
-- `thermex_api.reset_runtime`: Reset filter runtime counter (also available as button entity)
+- `thermex_api.reset_runtime`: Reset the filter time (also available as button entity)
 - `thermex_api.start_delayed_off`: Start delayed turn-off timer (also available as button entity). The optional `minutes` (1-120) sets the delay for this one run; without it the configured delay is used
 - `thermex_api.cancel_delayed_off`: Cancel active delayed turn-off
 

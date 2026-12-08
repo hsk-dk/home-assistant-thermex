@@ -2,17 +2,17 @@
   "config": {
     "step": {
       "user": {
-        "title": "Thermex Dunstabzugshauben-Verbindung",
+        "title": "Verbindung zur Thermex-Dunstabzugshaube",
         "description": "IP-Adresse und API-Passwort der Thermex-Dunstabzugshaube eingeben.",
         "data": {
           "host": "IP-Adresse der Dunstabzugshaube",
           "api_key": "API-Passwort",
-          "enable_decolight": "Ambientebeleuchtung aktivieren"
+          "enable_decolight": "Dekorlicht aktivieren"
         },
         "data_description": {
           "host": "Die IP-Adresse der Dunstabzugshaube in deinem Netzwerk.",
           "api_key": "Das in der Thermex-App festgelegte API-Passwort.",
-          "enable_decolight": "Aktivieren, wenn dein Modell die Ambientebeleuchtung (Decolight) hat."
+          "enable_decolight": "Aktivieren, wenn dein Modell das Dekorlicht (Decolight) hat."
         }
       },
       "discovery_confirm": {
@@ -20,11 +20,11 @@
         "description": "Unter {host} wurde eine Thermex-Dunstabzugshaube gefunden. Gib ihr API-Passwort ein.",
         "data": {
           "api_key": "API-Passwort",
-          "enable_decolight": "Ambientebeleuchtung aktivieren"
+          "enable_decolight": "Dekorlicht aktivieren"
         },
         "data_description": {
           "api_key": "Das in der Thermex-App festgelegte API-Passwort.",
-          "enable_decolight": "Aktivieren, wenn dein Modell die Ambientebeleuchtung (Decolight) hat."
+          "enable_decolight": "Aktivieren, wenn dein Modell das Dekorlicht (Decolight) hat."
         }
       },
       "reauth_confirm": {
@@ -50,7 +50,7 @@
         }
       },
       "moved": {
-        "title": "Neue Adresse der Thermex Haube",
+        "title": "Neue Adresse der Thermex-Haube",
         "description": "Die unter {old_host} eingerichtete Haube scheint nach {host} umgezogen zu sein. Bestätige, um das API-Passwort an {host} zu senden und ab jetzt diese Adresse zu verwenden. Wenn du das nicht erwartet hast, prüfe zuerst die Geräteliste deines Routers."
       }
     },
@@ -77,13 +77,13 @@
       "init": {
         "title": "Thermex-Optionen",
         "data": {
-          "enable_decolight": "Ambientebeleuchtung aktivieren",
+          "enable_decolight": "Dekorlicht aktivieren",
           "fan_alert_hours": "Hinweis zur Reinigung des Fettfilters nach (Betriebsstunden)",
           "fan_alert_days": "Hinweis zur Reinigung des Fettfilters nach (Tage seit Zurücksetzen)",
           "fan_auto_off_delay": "Verzögerte Abschaltung (Minuten)"
         },
         "data_description": {
-          "enable_decolight": "Aktivieren, wenn dein Modell die Ambientebeleuchtung (Decolight) hat.",
+          "enable_decolight": "Aktivieren, wenn dein Modell das Dekorlicht (Decolight) hat.",
           "fan_alert_hours": "Betriebsstunden des Lüfters, nach denen der Reinigungshinweis erscheint.",
           "fan_alert_days": "Tage seit dem letzten Zurücksetzen der Filterzeit, nach denen der Reinigungshinweis erscheint.",
           "fan_auto_off_delay": "Standardverzögerung in Minuten für die Schaltfläche und die Aktion zur verzögerten Abschaltung."
@@ -110,7 +110,7 @@
         }
       },
       "thermex_sensor_delayed_turn_off": {
-        "name": "Zeit bis zur verzögerten Abschaltung"
+        "name": "Zeitpunkt der verzögerten Abschaltung"
       },
       "thermex_sensor_days_since_reset": {
         "name": "Tage seit letzter Rücksetzung des Fettfilters"
@@ -135,11 +135,9 @@
     },
     "fan": {
       "thermex_fan": {
-        "name": "Dunstabzugshaube",
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "off": "Aus",
               "low": "Niedrig",
               "medium": "Mittel",
               "high": "Hoch",
@@ -200,7 +198,7 @@
       "message": "Die Thermex-Lüfterentität wurde nicht gefunden."
     },
     "confirm_reset_runtime": {
-      "message": "Drücke die Taste innerhalb von {seconds} Sekunden erneut, um das Zurücksetzen der Filterzeit zu bestätigen."
+      "message": "Drücke die Schaltfläche innerhalb von {seconds} Sekunden erneut, um das Zurücksetzen der Filterzeit zu bestätigen."
     },
     "cannot_read_runtime": {
       "message": "Die gespeicherte Filterlaufzeit konnte nicht gelesen werden. Sie bleibt erhalten, und es wird erneut versucht."
@@ -209,7 +207,7 @@
   "issues": {
     "hood_offline": {
       "title": "Thermex-Dunstabzugshaube ist offline",
-      "description": "Die Thermex-Dunstabzugshaube unter {host} ist seit mehr als einer Stunde nicht erreichbar. Prüfe, ob die Haube mit Strom versorgt und mit deinem Netzwerk verbunden ist, ob die API in der Thermex-App aktiviert ist und ob sich die IP-Adresse geändert hat (dann die Integration neu konfigurieren). Dieser Hinweis verschwindet von selbst, sobald die Haube wieder verbunden ist."
+      "description": "Die Thermex-Dunstabzugshaube unter {host} ist seit mehr als einer Stunde nicht erreichbar. Prüfe, ob die Haube mit Strom versorgt und mit deinem Netzwerk verbunden ist, ob die API in der Thermex-App aktiviert ist und ob sich die IP-Adresse geändert hat (dann bei der Integration „Neu konfigurieren“ verwenden). Dieser Hinweis verschwindet von selbst, sobald die Haube wieder verbunden ist."
     }
   }
 }
