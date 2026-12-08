@@ -9,16 +9,16 @@ body:
         Have a question? We're here to help!
         
         Before asking, please check:
-        - [README.md](../README.md) for basic setup
-        - [Workflows Guide](../WORKFLOWS_GUIDE.md) for development questions
-        - [Existing issues](../../issues) for similar questions
+        - [README](https://github.com/hsk-dk/home-assistant-thermex#readme) for setup and troubleshooting
+        - [Workflows Guide](https://github.com/hsk-dk/home-assistant-thermex/blob/main/WORKFLOWS_GUIDE.md) for development questions
+        - [Existing issues](https://github.com/hsk-dk/home-assistant-thermex/issues) for similar questions
         
   - type: input
     id: version
     attributes:
       label: Integration Version
       description: What version of the integration are you using?
-      placeholder: e.g., v2.10.3
+      placeholder: e.g., v3.7.3
     validations:
       required: false
       

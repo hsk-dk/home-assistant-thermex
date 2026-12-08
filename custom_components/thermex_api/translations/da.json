@@ -10,8 +10,8 @@
           "enable_decolight": "Aktivér dekorationslys"
         },
         "data_description": {
-          "host": "Emhættens IP-adresse på dit netværk.",
-          "api_key": "API-kodeordet, der er indstillet i Thermex-appen.",
+          "host": "Emhættens IP-adresse på dit netværk. Du finder den i routerens enhedsliste under et navn, der begynder med Thermex-ESP.",
+          "api_key": "Sættes i Thermex Remote-appen: tandhjulsfanen → Smart Home.",
           "enable_decolight": "Slå til, hvis din emhættemodel har dekorationslys (Decolight)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Aktivér dekorationslys"
         },
         "data_description": {
-          "api_key": "API-kodeordet, der er indstillet i Thermex-appen.",
+          "api_key": "Sættes i Thermex Remote-appen: tandhjulsfanen → Smart Home.",
           "enable_decolight": "Slå til, hvis din emhættemodel har dekorationslys (Decolight)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API-kodeord"
         },
         "data_description": {
-          "api_key": "Emhættens nuværende API-kodeord."
+          "api_key": "Emhættens nuværende API-kodeord. Sættes i Thermex Remote-appen: tandhjulsfanen → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "Emhættens nye IP-adresse.",
-          "api_key": "API-kodeordet, der er indstillet i Thermex-appen."
+          "api_key": "Lad feltet stå tomt for at beholde det nuværende kodeord."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Antal dage siden filtertiden sidst blev nulstillet, hvorefter rengøringsadvarslen vises.",
           "fan_auto_off_delay": "Standardforsinkelse i minutter for knappen og handlingen til forsinket slukning."
         },
-        "description": "Filteradvarsel udløses når ENTEN driftstimer ELLER dage siden nulstilling overskrides."
+        "description": "Filteradvarsel udløses når ENTEN driftstimer ELLER dage siden nulstilling overskrides. Den tænder sensoren ”Filteret skal rengøres”; der sendes ikke selv nogen besked."
       }
     }
   },

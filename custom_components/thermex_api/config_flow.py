@@ -69,13 +69,16 @@ def _clean_host(value: str) -> str | None:
 # The password is entered as a password: not readable on screen, not offered to autofill
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
+# An empty password keeps the stored one: a new IP address should not need it again
 STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema({
     vol.Required("host"): str,
-    vol.Required("api_key"): PASSWORD_SELECTOR,
+    vol.Optional("api_key"): PASSWORD_SELECTOR,
 })
 # Not every model has the Decolight, so it is asked for when the hood is added
 # (the same option can be changed later under Configure).
-STEP_USER_DATA_SCHEMA = STEP_RECONFIGURE_DATA_SCHEMA.extend({
+STEP_USER_DATA_SCHEMA = vol.Schema({
+    vol.Required("host"): str,
+    vol.Required("api_key"): PASSWORD_SELECTOR,
     vol.Optional("enable_decolight", default=False): bool,
 })
 STEP_DISCOVERY_DATA_SCHEMA = vol.Schema({
@@ -337,13 +340,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ):
                 errors["base"] = "host_in_use"
             else:
-                error = await _async_validate_connection(
-                    self.hass, host, user_input["api_key"]
-                )
+                api_key = user_input.get("api_key") or entry.data["api_key"]
+                error = await _async_validate_connection(self.hass, host, api_key)
                 if error:
                     errors["base"] = error
                 else:
-                    new_data = {**entry.data, "host": host, "api_key": user_input["api_key"]}
+                    new_data = {**entry.data, "host": host, "api_key": api_key}
                     # Learned again from the next announcement at this address. The old
                     # one may belong to another device, even when the address is kept
                     new_data.pop(CONF_MAC, None)

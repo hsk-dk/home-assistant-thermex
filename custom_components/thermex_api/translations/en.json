@@ -10,8 +10,8 @@
           "enable_decolight": "Enable Decolight"
         },
         "data_description": {
-          "host": "The IP address of the hood on your network.",
-          "api_key": "The API password set in the Thermex app.",
+          "host": "The IP address of the hood on your network. Your router's device list shows it under a name starting with Thermex-ESP.",
+          "api_key": "Set in the Thermex Remote app: gears tab → Smart Home → Password.",
           "enable_decolight": "Turn on if your hood has the Decolight (ambient light)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Enable Decolight"
         },
         "data_description": {
-          "api_key": "The API password set in the Thermex app.",
+          "api_key": "Set in the Thermex Remote app: gears tab → Smart Home → Password.",
           "enable_decolight": "Turn on if your hood has the Decolight (ambient light)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API password"
         },
         "data_description": {
-          "api_key": "The current API password of the hood."
+          "api_key": "The current API password of the hood. Set in the Thermex Remote app: gears tab → Smart Home → Password."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "The new IP address of the hood.",
-          "api_key": "The API password set in the Thermex app."
+          "api_key": "Leave empty to keep the current password."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Days since the filter time was last reset after which the cleaning notice is raised.",
           "fan_auto_off_delay": "Default delay, in minutes, for the delayed turn-off button and action."
         },
-        "description": "Filter alert triggers when EITHER runtime hours OR days since reset threshold is exceeded."
+        "description": "Filter alert triggers when EITHER runtime hours OR days since reset threshold is exceeded. It turns on the “Filter cleaning needed” sensor; no message is sent by itself."
       }
     }
   },

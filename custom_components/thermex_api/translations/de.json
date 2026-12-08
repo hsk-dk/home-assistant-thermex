@@ -10,8 +10,8 @@
           "enable_decolight": "Dekorlicht aktivieren"
         },
         "data_description": {
-          "host": "Die IP-Adresse der Dunstabzugshaube in deinem Netzwerk.",
-          "api_key": "Das in der Thermex-App festgelegte API-Passwort.",
+          "host": "Die IP-Adresse der Dunstabzugshaube in deinem Netzwerk. Sie steht in der Geräteliste deines Routers unter einem Namen, der mit Thermex-ESP beginnt.",
+          "api_key": "Wird in der App Thermex Remote festgelegt: Zahnrad-Reiter → Smart Home.",
           "enable_decolight": "Aktivieren, wenn dein Modell das Dekorlicht (Decolight) hat."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Dekorlicht aktivieren"
         },
         "data_description": {
-          "api_key": "Das in der Thermex-App festgelegte API-Passwort.",
+          "api_key": "Wird in der App Thermex Remote festgelegt: Zahnrad-Reiter → Smart Home.",
           "enable_decolight": "Aktivieren, wenn dein Modell das Dekorlicht (Decolight) hat."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API-Passwort"
         },
         "data_description": {
-          "api_key": "Das aktuelle API-Passwort der Dunstabzugshaube."
+          "api_key": "Das aktuelle API-Passwort der Dunstabzugshaube. Wird in der App Thermex Remote festgelegt: Zahnrad-Reiter → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "Die neue IP-Adresse der Dunstabzugshaube.",
-          "api_key": "Das in der Thermex-App festgelegte API-Passwort."
+          "api_key": "Leer lassen, um das aktuelle Passwort zu behalten."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Tage seit dem letzten Zurücksetzen der Filterzeit, nach denen der Reinigungshinweis erscheint.",
           "fan_auto_off_delay": "Standardverzögerung in Minuten für die Schaltfläche und die Aktion zur verzögerten Abschaltung."
         },
-        "description": "Der Filterhinweis wird ausgelöst, wenn ENTWEDER die Grenze der Betriebsstunden ODER der Tage seit dem Zurücksetzen überschritten wird."
+        "description": "Der Filterhinweis wird ausgelöst, wenn ENTWEDER die Grenze der Betriebsstunden ODER der Tage seit dem Zurücksetzen überschritten wird. Er schaltet den Sensor „Filterreinigung erforderlich“ ein; eine Nachricht wird nicht von selbst gesendet."
       }
     }
   },
