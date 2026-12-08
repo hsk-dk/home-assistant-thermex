@@ -224,12 +224,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
 
         # Home Assistant does not unload entries when it stops: save the open session
         # here, or up to one checkpoint interval of running time is lost on a restart.
-        async def _save_on_stop(_event: Event) -> None:
+        # Then close the connection ourselves, or Home Assistant closing its web session
+        # is logged as a lost hood.
+        async def _on_stop(_event: Event) -> None:
             runtime_manager.checkpoint()
             await runtime_manager.save()
+            await hub.close(silent=True)
 
         entry.async_on_unload(
-            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _save_on_stop)
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _on_stop)
         )
 
         # 5) Forward setup to all platforms (the options flow reloads the entry itself)

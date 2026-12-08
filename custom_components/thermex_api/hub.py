@@ -93,6 +93,7 @@ class ThermexHub:
         self._reconnect_delay = DEFAULT_RECONNECT_DELAY
         self._reconnect_event = asyncio.Event()  # Signal when reconnection completes
         self._closing = False  # Flag to prevent operations during close
+        self._silent = False  # closing because Home Assistant stops: entities are left as they are
         
         # Watchdog settings
         self._watchdog_task: asyncio.Task[None] | None = None
@@ -142,7 +143,7 @@ class ThermexHub:
                     logging.DEBUG if quiet else logging.WARNING,
                     "Connection to Thermex hood %s lost: %s", self._host, self.last_error or state,
                 )
-        if state != previous:
+        if state != previous and not self._silent:
             async_dispatcher_send(self._hass, self.availability_signal)
 
     async def _ensure_connected(self) -> None:
@@ -831,9 +832,14 @@ class ThermexHub:
             "recent_messages": list(self.recent_messages)[-5:],
         }
 
-    async def close(self) -> None:
-        """Cancel receive loop and close connections."""
+    async def close(self, *, silent: bool = False) -> None:
+        """Cancel receive loop and close connections.
+
+        `silent` does not tell the entities: while Home Assistant stops, a change to
+        "unavailable" would only set off automations.
+        """
         self._closing = True
+        self._silent = silent
         
         # Cancel pending requests with a clear error
         for fut in list(self._pending.values()):

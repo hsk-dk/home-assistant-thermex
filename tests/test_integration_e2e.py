@@ -9,7 +9,12 @@ import pytest
 from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STOP,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.core import State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -1180,3 +1185,26 @@ async def test_the_filter_time_can_be_reset_when_the_hood_was_never_reached(
                 DOMAIN, "cancel_delayed_off", {"entity_id": fan_id}, blocking=True
             )
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_stopping_home_assistant_closes_the_connection_quietly(hass, entry, hood, caplog):
+    fan_id = entity_id(hass, "fan", "fan")
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await settle(hass, 0.5)
+
+    assert all(ws.closed for ws in hood.sockets)
+    assert hass.states.get(fan_id).state == STATE_ON  # no "unavailable" for automations to act on
+    assert [r.getMessage() for r in caplog.records
+            if r.levelno >= logging.WARNING and r.name.startswith("custom_components")] == []
+
+
+async def test_diagnostics_of_a_loaded_hood_show_how_it_is_set_up(hass, entry, hood):
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["version"] == "2.1"
+    assert result["data"]["api_key"] == "**REDACTED**"
+    assert result["options"] == dict(entry.options)
+    assert PASSWORD not in str(result) and "127.0.0.1" not in str(result)
