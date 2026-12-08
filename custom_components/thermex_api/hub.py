@@ -20,6 +20,8 @@ from .const import (
     DEFAULT_RECONNECT_DELAY,
     DOMAIN,
     MAX_ERROR_TEXT,
+    MAX_KEPT_MESSAGE,
+    MAX_MESSAGE_SIZE,
     MAX_MISSED_HEARTBEATS,
     MAX_RECONNECT_ATTEMPTS,
     MAX_RECONNECT_PAUSE,
@@ -269,7 +271,7 @@ class ThermexHub:
             _LOGGER.debug("Connecting to Thermex at %s", url)
             # A hood that only half answers must not block setup or the config flow
             async with asyncio.timeout(WEBSOCKET_REQUEST_TIMEOUT):
-                ws = await self._session.ws_connect(url)
+                ws = await self._session.ws_connect(url, max_msg_size=MAX_MESSAGE_SIZE)
         except Exception as err:
             self.last_error = str(err) or type(err).__name__
             self._set_connection_state("error")
@@ -357,25 +359,29 @@ class ThermexHub:
                 data = proto_resp.get("Data", {})
                 # Handle both formats: {"Version": "1.1"} or {"MajorVersion": 1, "MinorVersion": 1}
                 if "Version" in data:
-                    self._protocol_version = data["Version"]
+                    self._protocol_version = str(data["Version"])[:MAX_ERROR_TEXT]
                 elif "MajorVersion" in data and "MinorVersion" in data:
                     major = data["MajorVersion"]
                     minor = data["MinorVersion"]
-                    self._protocol_version = f"{major}.{minor}"
+                    self._protocol_version = f"{major}.{minor}"[:MAX_ERROR_TEXT]
                 else:
                     self._protocol_version = "unknown"
                 _LOGGER.debug("ProtocolVersion response data: %s", data)
                 _LOGGER.debug("Parsed protocol version: %s", self._protocol_version)
             else:
-                _LOGGER.error("ProtocolVersion returned non-200 status: %s", proto_resp)
+                _LOGGER.error(
+                    "ProtocolVersion returned non-200 status: %s",
+                    str(proto_resp)[:MAX_ERROR_TEXT],
+                )
         except TimeoutError:
             _LOGGER.debug("No ProtocolVersion response within timeout, skipping negotiation")
         except ConnectionError as err:
             # The "connection lost" message already says why
             _LOGGER.debug("ProtocolVersion request failed: %s", err)
         except Exception as err:
-            _LOGGER.error("ProtocolVersion request failed: %s", err)
-            self.last_error = f"ProtocolVersion request failed: {err}"
+            reason = str(err)[:MAX_ERROR_TEXT]
+            _LOGGER.error("ProtocolVersion request failed: %s", reason)
+            self.last_error = f"ProtocolVersion request failed: {reason}"
         await asyncio.sleep(0.1)
         if ws.closed:
             return  # the receive loop reconnects, after a pause if it was closed at once
@@ -392,7 +398,7 @@ class ThermexHub:
                 # Update activity timestamp whenever we receive a message
                 self._last_activity = asyncio.get_event_loop().time()
 
-                self.recent_messages.append(msg.data if hasattr(msg, "data") else str(msg))
+                self.recent_messages.append(str(getattr(msg, "data", msg))[:MAX_KEPT_MESSAGE])
                 if msg.type == WSMsgType.TEXT:
                     try:
                         payload = json.loads(msg.data)
@@ -752,7 +758,7 @@ class ThermexHub:
             raise ThermexRequestError(
                 translation_domain=DOMAIN,
                 translation_key="request_rejected",
-                translation_placeholders={"status": str(status)},
+                translation_placeholders={"status": str(status)[:MAX_ERROR_TEXT]},
             )
         try:
             await self.send_request("status", {})

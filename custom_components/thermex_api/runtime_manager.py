@@ -12,6 +12,7 @@ from .const import (
     DEFAULT_ALERT_DAYS,
     DEFAULT_ALERT_HOURS,
     MINIMUM_RUNTIME_FOR_NO_RESET_ALERT,
+    RUNTIME_SAVE_DELAY,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -127,6 +128,13 @@ class RuntimeManager:
     async def save(self) -> None:
         """Save runtime data to persistent storage."""
         await self._store.async_save(dict(self._data))
+
+    def schedule_save(self) -> None:
+        """Save soon: for changes the hood reports, however fast they arrive.
+
+        Home Assistant writes it when it stops, and `save()` replaces it.
+        """
+        self._store.async_delay_save(lambda: dict(self._data), RUNTIME_SAVE_DELAY)
 
     def start(self) -> None:
         """Mark the start of a runtime session.

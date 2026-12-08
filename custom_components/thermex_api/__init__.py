@@ -260,9 +260,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> 
         # been running since it started (a new session begins with the first status
         # after the reload). Home Assistant stopping is handled by `_save_on_stop`.
         runtime_manager = entry.runtime_data.runtime_manager
+        # Close before saving: a message that still arrives would schedule a write,
+        # which could bring the file back after the entry has been removed
+        await entry.runtime_data.hub.close()
         runtime_manager.stop()
         await runtime_manager.save()
-        await entry.runtime_data.hub.close()
     return unload_ok
 
 

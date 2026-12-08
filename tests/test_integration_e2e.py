@@ -28,7 +28,13 @@ from pytest_homeassistant_custom_component.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from custom_components.thermex_api.const import DOMAIN, OFFLINE_ISSUE_DELAY
+from custom_components.thermex_api.const import (
+    DOMAIN,
+    MAX_KEPT_MESSAGE,
+    MAX_MESSAGE_SIZE,
+    OFFLINE_ISSUE_DELAY,
+    RUNTIME_SAVE_DELAY,
+)
 from custom_components.thermex_api.diagnostics import async_get_config_entry_diagnostics
 from custom_components.thermex_api.hub import ThermexHub
 
@@ -821,6 +827,8 @@ async def test_giving_up_on_an_unreachable_hood_leaves_no_repair(
 async def test_deleting_the_entry_removes_the_stored_filter_time(hass, entry, hood, hass_storage):
     await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
     await settle(hass)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=RUNTIME_SAVE_DELAY + 1))
+    await hass.async_block_till_done()
     key = f"{DOMAIN}_{entry.entry_id}_runtime.json"
     assert key in hass_storage
 
@@ -1254,3 +1262,51 @@ async def test_a_loss_after_a_steady_connection_is_warned_about(
     await hub._reconnect_dead_connection("silence")
 
     assert [r.levelno for r in caplog.records if "lost: silence" in r.getMessage()] == [level]
+
+
+async def test_a_burst_of_changes_is_written_once(hass, entry, hood):
+    store = entry.runtime_data.runtime_manager._store
+    # A short, real delay: each change pushes the write back on the real clock
+    with (
+        patch("custom_components.thermex_api.runtime_manager.RUNTIME_SAVE_DELAY", 0.5),
+        patch.object(store, "_async_write_data", wraps=store._async_write_data) as write,
+    ):
+        for n in range(20):
+            await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 1 + n % 4})
+        await settle(hass)
+        assert write.call_count == 0
+
+        await settle(hass, 1.0)
+        assert write.call_count == 1
+
+
+async def test_a_pending_write_does_not_bring_back_a_removed_filter_file(
+    hass, entry, hood, hass_storage
+):
+    key = f"{DOMAIN}_{entry.entry_id}_runtime.json"
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=RUNTIME_SAVE_DELAY + 1))
+    await hass.async_block_till_done()
+
+    assert key not in hass_storage
+
+
+async def test_a_long_message_is_cut_in_the_diagnostics(hass, entry, hood):
+    await hood.sockets[-1].send_json({"Notify": "x", "Data": {}, "pad": "A" * 50_000})
+    await settle(hass)
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert max(len(text) for text in diagnostics["recent_messages"]) == MAX_KEPT_MESSAGE
+
+
+async def test_an_oversized_message_drops_the_connection(hass, entry, hood):
+    await hood.sockets[-1].send_str("A" * (MAX_MESSAGE_SIZE + 1))
+    await settle(hass)
+
+    hub = entry.runtime_data.hub
+    assert not hub.available
+    assert "exceeds" in hub.last_error
