@@ -201,6 +201,9 @@
     },
     "confirm_reset_runtime": {
       "message": "Press the button again within {seconds} seconds to confirm resetting the filter time."
+    },
+    "cannot_read_runtime": {
+      "message": "The stored filter time could not be read. It is left as it is, and reading it is tried again."
     }
   },
   "issues": {

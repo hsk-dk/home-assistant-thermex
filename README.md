@@ -15,6 +15,35 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 
 ---
 
+## Setup
+
+### Prerequisites
+
+- A Thermex extractor hood supporting [voicelink](https://thermex.eu/advice-and-guidance/all-options/voicelink)
+
+### API Setup
+
+1. Check software version (minimum required: 1.30/1.10):
+
+   ![Check software version](https://github.com/user-attachments/assets/d5a0f1ad-e006-4d50-9a16-9d79af83f132)
+
+2. Enable API and set a password in the official Thermex phone app:
+
+   ![Enable API](https://github.com/user-attachments/assets/c80412a1-1f13-4f23-b347-01a2cd9c2202)
+   ![Set password](https://github.com/user-attachments/assets/2bc877bb-490f-4272-afdf-2f059b35dd1c)
+
+### Adding the integration
+
+1. Download the integration. Home Assistant 2026.11 and newer then opens the setup by itself (if a repair asks for a restart, restart first). With HACS on earlier versions, restart Home Assistant. If the setup is not open, go to Settings → Devices & Services → Add Integration → **Thermex Hood**. After an update, always restart.
+2. Enter your extractor hood IP address and API password, and tick **Activate Ambient light** if your model has the Decolight (it can be changed later under Configure). If Home Assistant sees the hood on your network (it announces itself as `Thermex-ESP`), it is offered automatically under **Discovered**, and only the API password is needed.
+3. Optionally change the options later under **Configure** on the integration entry:
+   - **Activate Ambient light**: turns the Decolight controls on (if your model supports it)
+   - **Grease filter cleaning notice after (runtime hours)**: 1-1000 hours (default: 30)
+   - **Grease filter cleaning notice after (days since reset)**: 1-365 days (default: 90)
+   - **Delayed turn-off timer (minutes)**: 1-120 minutes (default: 10)
+
+---
+
 ## Features
 
 ### Core Functionality
@@ -67,31 +96,6 @@ All three actions target the Thermex fan entity. `start_delayed_off` returns an 
 ---
 
 ## Configuration
-
-### Prerequisites
-
-- A Thermex extractor hood supporting [voicelink](https://thermex.eu/advice-and-guidance/all-options/voicelink)
-
-### API Setup
-
-1. Check software version (minimum required: 1.30/1.10):
-
-   ![Check software version](https://github.com/user-attachments/assets/d5a0f1ad-e006-4d50-9a16-9d79af83f132)
-
-2. Enable API and set a password in the official Thermex phone app:
-
-   ![Enable API](https://github.com/user-attachments/assets/c80412a1-1f13-4f23-b347-01a2cd9c2202)
-   ![Set password](https://github.com/user-attachments/assets/2bc877bb-490f-4272-afdf-2f059b35dd1c)
-
-### Adding the integration
-
-1. Go to Settings → Devices & Services → Add Integration → **Thermex Hood**.
-2. Enter your extractor hood IP address and API password, and tick **Activate Ambient light** if your model has the Decolight (it can be changed later under Configure). If Home Assistant sees the hood on your network (it announces itself as `Thermex-ESP`), it is offered automatically under **Discovered**, and only the API password is needed.
-3. Optionally change the options later under **Configure** on the integration entry:
-   - **Activate Ambient light**: turns the Decolight controls on (if your model supports it)
-   - **Grease filter cleaning notice after (runtime hours)**: 1-1000 hours (default: 30)
-   - **Grease filter cleaning notice after (days since reset)**: 1-365 days (default: 90)
-   - **Delayed turn-off timer (minutes)**: 1-120 minutes (default: 10)
 
 ### Network and privacy
 
@@ -176,6 +180,7 @@ sequence:
    - The fan and lights become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
    - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected
    - If the hood keeps closing the connection right after it opens (for instance while the Thermex app or another client holds it), the integration waits longer between attempts (5 seconds, doubling up to 60) and only logs at debug level after the first few; it goes back to normal as soon as a connection holds
+   - After an hour offline, a notice appears under **Settings → System → Repairs** with things to check; it goes away when the hood is back
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost
    - Set the log level to debug (see below) and check the Home Assistant log for details
 3. **Filter alert not working**:

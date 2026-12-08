@@ -38,14 +38,12 @@ async def test_a_preset_that_is_not_text_is_ignored(manager, mock_store, caplog)
     assert any("Invalid last_preset" in r.getMessage() for r in caplog.records)
 
 
-async def test_a_failing_store_starts_fresh_instead_of_failing_setup(manager, mock_store, caplog):
+async def test_a_failing_store_is_passed_on(manager, mock_store):
+    """Starting empty would overwrite the stored filter time with the next save."""
     mock_store.async_load = AsyncMock(side_effect=OSError("disk gone"))
 
-    with caplog.at_level(logging.ERROR, logger=LOGGER):
+    with pytest.raises(OSError):
         await manager.load()
-
-    assert manager.get_runtime_hours() == 0.0
-    assert any("disk gone" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.parametrize(

@@ -201,6 +201,9 @@
     },
     "confirm_reset_runtime": {
       "message": "Drücke die Taste innerhalb von {seconds} Sekunden erneut, um das Zurücksetzen der Filterzeit zu bestätigen."
+    },
+    "cannot_read_runtime": {
+      "message": "Die gespeicherte Filterlaufzeit konnte nicht gelesen werden. Sie bleibt erhalten, und es wird erneut versucht."
     }
   },
   "issues": {

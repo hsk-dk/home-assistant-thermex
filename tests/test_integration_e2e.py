@@ -1208,3 +1208,49 @@ async def test_diagnostics_of_a_loaded_hood_show_how_it_is_set_up(hass, entry, h
     assert result["data"]["api_key"] == "**REDACTED**"
     assert result["options"] == dict(entry.options)
     assert PASSWORD not in str(result) and "127.0.0.1" not in str(result)
+
+
+async def test_the_filter_time_sensor_of_version_2_is_removed(hass, entry, hood):
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{DEVICE_ID}_filter_time", config_entry=entry
+    )
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    assert registry.async_get(old.entity_id) is None
+
+
+async def test_a_filter_file_that_cannot_be_read_is_not_overwritten(hass, entry, hood, hass_storage):
+    key = f"{DOMAIN}_{entry.entry_id}_runtime.json"
+    entry.runtime_data.runtime_manager._data["runtime_hours"] = 12.0
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert hass_storage[key]["data"]["runtime_hours"] == 12.0
+
+    with patch(
+        "homeassistant.helpers.storage.Store.async_load", side_effect=OSError("disk trouble")
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert hass_storage[key]["data"]["runtime_hours"] == 12.0
+    assert offline_issues(hass) == []  # not the hood's fault
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.runtime_manager.get_runtime_hours() == 12.0
+
+
+@pytest.mark.parametrize(("lived", "level"), [(3600, logging.WARNING), (0, logging.DEBUG)])
+async def test_a_loss_after_a_steady_connection_is_warned_about(
+    hass, entry, hood, caplog, lived, level
+):
+    hub = entry.runtime_data.hub
+    hub._quick_closes = 10  # a bout of quick closes made the log quiet
+    hub._connected_at = asyncio.get_running_loop().time() - lived
+    caplog.set_level(logging.DEBUG, logger="custom_components.thermex_api")
+
+    await hub._reconnect_dead_connection("silence")
+
+    assert [r.levelno for r in caplog.records if "lost: silence" in r.getMessage()] == [level]

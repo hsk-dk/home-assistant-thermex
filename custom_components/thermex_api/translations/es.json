@@ -201,6 +201,9 @@
     },
     "confirm_reset_runtime": {
       "message": "Pulsa el botón de nuevo en {seconds} segundos para confirmar el restablecimiento del tiempo del filtro."
+    },
+    "cannot_read_runtime": {
+      "message": "No se pudo leer el tiempo de filtro guardado. Se conserva y se volverá a intentar."
     }
   },
   "issues": {

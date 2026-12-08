@@ -11,17 +11,26 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
+    DOMAIN as SENSOR_DOMAIN,
+)
+from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util.dt import parse_datetime
 
-from .const import DEFAULT_ALERT_DAYS, DEFAULT_ALERT_HOURS, RUNTIME_UPDATE_INTERVAL
+from .const import (
+    DEFAULT_ALERT_DAYS,
+    DEFAULT_ALERT_HOURS,
+    DOMAIN,
+    RUNTIME_UPDATE_INTERVAL,
+)
 from .coordinator import ThermexCoordinator
 from .data import ThermexConfigEntry
 from .entity import ThermexEntity
@@ -38,6 +47,14 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Thermex sensors."""
     coordinator = entry.runtime_data.coordinator
+
+    # Versions 2.x had a "filter time" sensor: remove it, or it stays behind as
+    # "no longer provided by the integration"
+    registry = er.async_get(hass)
+    if stale := registry.async_get_entity_id(
+        SENSOR_DOMAIN, DOMAIN, f"{coordinator.hub.unique_id}_filter_time"
+    ):
+        registry.async_remove(stale)
 
     async_add_entities([
         LastResetSensor(coordinator),

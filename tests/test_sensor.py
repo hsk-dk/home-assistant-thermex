@@ -23,8 +23,11 @@ async def test_setup_adds_the_sensors(coordinator, mock_hass, mock_config_entry)
     mock_config_entry.runtime_data = MagicMock(coordinator=coordinator)
     add = MagicMock()
 
-    await async_setup_entry(mock_hass, mock_config_entry, add)
+    with patch("custom_components.thermex_api.sensor.er.async_get") as registry:
+        registry.return_value.async_get_entity_id.return_value = None
+        await async_setup_entry(mock_hass, mock_config_entry, add)
 
+    registry.return_value.async_remove.assert_not_called()
     kinds = {type(e) for e in add.call_args.args[0]}
     assert kinds == {
         LastResetSensor, DaysSinceResetSensor, DaysUntilCleaningSensor, RuntimeHoursSensor,

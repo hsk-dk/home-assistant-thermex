@@ -499,6 +499,9 @@ class ThermexHub:
         """
         self._missed_heartbeats = 0
         self.last_error = reason
+        # A connection that had held ends any quiet spell: this loss is worth a warning
+        if asyncio.get_event_loop().time() - self._connected_at >= MIN_CONNECTION_LIFETIME:
+            self._quick_closes = 0
         self._set_connection_state("disconnected")
         try:
             await self._close_connection()
