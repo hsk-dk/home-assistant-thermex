@@ -1,7 +1,9 @@
 name: Coverage
 
+# This job installs the newest test packages from PyPI, so its token must not be able
+# to change the repository or its releases. pull-requests: write is for the comment.
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 on:
@@ -16,6 +18,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

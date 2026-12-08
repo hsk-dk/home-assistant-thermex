@@ -132,6 +132,7 @@ Replace the entity IDs with your own (see *How it behaves*).
 triggers:
   - trigger: state
     entity_id: binary_sensor.thermex_hood_filter_cleaning_needed
+    from: "off"
     to: "on"
 actions:
   - action: notify.notify
@@ -139,23 +140,23 @@ actions:
       message: "The grease filter on the hood needs cleaning."
 ```
 
-**Turn the hood off 15 minutes after it was switched on**
+**Turn the hood off after it has run for 15 minutes** (also if you change the speed meanwhile; the *delayed turn-off* is cancelled by turning the speed up)
 ```yaml
 triggers:
   - trigger: state
     entity_id: fan.thermex_hood
     to: "on"
+    for:
+      minutes: 15
 actions:
-  - action: thermex_api.start_delayed_off
+  - action: fan.turn_off
     target:
       entity_id: fan.thermex_hood
-    data:
-      minutes: 15
 ```
 
-**Reset the filter time when you say you have cleaned it** (an automation or script uses the action, which resets at once; the button asks twice)
+**Reset the filter time when you say you have cleaned it** (a script, for example for a dashboard button; the action resets at once, while the button entity asks twice)
 ```yaml
-actions:
+sequence:
   - action: thermex_api.reset_runtime
     target:
       entity_id: fan.thermex_hood
