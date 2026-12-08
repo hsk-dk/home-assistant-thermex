@@ -20,17 +20,22 @@ Install through the Home Assistant **Marketplace** (Settings → Marketplace, Ho
 ### Prerequisites
 
 - A Thermex extractor hood supporting [voicelink](https://thermex.eu/advice-and-guidance/all-options/voicelink)
+- The hood connected to your Wi-Fi with the **Thermex Remote** phone app, on a network Home Assistant can reach
 
 ### API Setup
 
-1. Check software version (minimum required: 1.30/1.10):
+In the **Thermex Remote** app:
+
+1. Check the software version on the **ⓘ** tab (minimum required: 1.30/1.10):
 
    ![Check software version](https://github.com/user-attachments/assets/d5a0f1ad-e006-4d50-9a16-9d79af83f132)
 
-2. Enable API and set a password in the official Thermex phone app:
+2. On the **gears** tab, tap **Smart Home**, type a password under **Password** and tap **OK**. This is the API password Home Assistant asks for:
 
    ![Enable API](https://github.com/user-attachments/assets/c80412a1-1f13-4f23-b347-01a2cd9c2202)
    ![Set password](https://github.com/user-attachments/assets/2bc877bb-490f-4272-afdf-2f059b35dd1c)
+
+3. Find the hood's IP address in your router's list of connected devices, under a name starting with `Thermex-ESP`, and reserve that address for it there. You do not need it if Home Assistant offers the hood under **Discovered**.
 
 ### Adding the integration
 
@@ -105,7 +110,8 @@ The integration talks to the hood directly on your local network, over a WebSock
 
 If the hood gets a new IP address (or you change the API password in the Thermex app), use
 **Settings → Devices & Services → Thermex Hood → ⋮ → Reconfigure**. Entities, history and
-automations are kept: they are identified by an internal ID, not by the IP address. If the hood
+automations are kept: they are identified by an internal ID, not by the IP address. Leave the
+password empty to keep the current one. If the hood
 rejects the stored password, Home Assistant also offers a re-authentication prompt.
 
 A hood that was found by discovery is recognised by its MAC address. When your router gives it a new IP
@@ -184,6 +190,7 @@ sequence:
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost
    - Set the log level to debug (see below) and check the Home Assistant log for details
 3. **Filter alert not working**:
+   - The integration sends no message by itself: the *Filter cleaning needed* sensor turns on. To be told, use an automation like the first one under [Examples](#examples)
    - Check the hours and days limits in the integration options
    - Runtime is only counted while the fan runs
    - The alert triggers when EITHER the hours OR the days limit is exceeded
@@ -195,7 +202,12 @@ Go to Settings → Devices & Services → Thermex Hood → ⋮ → **Delete**. T
 
 ### Debug Information
 
-Enable debug logging by adding this to your `configuration.yaml`:
+For a bug report, collect both of these under **Settings → Devices & Services → Thermex Hood**:
+
+- **Debug log:** choose **Enable debug logging**, make the problem happen, then choose **Disable debug logging**. The log file is downloaded.
+- **Diagnostics:** choose **⋮ → Download diagnostics** next to the hood. The password and addresses are removed.
+
+If the problem happens while Home Assistant starts, turn on debug logging in `configuration.yaml` instead and restart:
 ```yaml
 logger:
   logs:
@@ -264,6 +276,8 @@ See the [workflows documentation](WORKFLOWS_GUIDE.md) for complete details on ti
 <!-- ha-marketplace:exclude-end -->
 
 ## Support
+
+**Problems and questions:** [open an issue](https://github.com/hsk-dk/home-assistant-thermex/issues/new/choose), with the debug log and diagnostics described under [Debug Information](#debug-information).
 
 This integration is maintained in my spare time and tested on my own hood. If it is useful to you, a coffee is a nice way to say thanks. Bug reports and test results are just as welcome.
 

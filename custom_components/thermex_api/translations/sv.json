@@ -10,8 +10,8 @@
           "enable_decolight": "Aktivera dekorationsljus"
         },
         "data_description": {
-          "host": "Köksfläktens IP-adress i ditt nätverk.",
-          "api_key": "API-lösenordet som är inställt i Thermex-appen.",
+          "host": "Köksfläktens IP-adress i ditt nätverk. Du hittar den i routerns enhetslista under ett namn som börjar med Thermex-ESP.",
+          "api_key": "Ställs in i appen Thermex Remote: kugghjulsfliken → Smart Home.",
           "enable_decolight": "Slå på om din köksfläktsmodell har dekorationsljus (Decolight)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Aktivera dekorationsljus"
         },
         "data_description": {
-          "api_key": "API-lösenordet som är inställt i Thermex-appen.",
+          "api_key": "Ställs in i appen Thermex Remote: kugghjulsfliken → Smart Home.",
           "enable_decolight": "Slå på om din köksfläktsmodell har dekorationsljus (Decolight)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API-lösenord"
         },
         "data_description": {
-          "api_key": "Köksfläktens nuvarande API-lösenord."
+          "api_key": "Köksfläktens nuvarande API-lösenord. Ställs in i appen Thermex Remote: kugghjulsfliken → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "Köksfläktens nya IP-adress.",
-          "api_key": "API-lösenordet som är inställt i Thermex-appen."
+          "api_key": "Lämna tomt för att behålla nuvarande lösenord."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Antal dagar sedan filtertiden senast nollställdes, därefter visas rengöringsnotisen.",
           "fan_auto_off_delay": "Standardfördröjning i minuter för knappen och åtgärden för fördröjd avstängning."
         },
-        "description": "Filteralarm utlöses när ANTINGEN driftstimmar ELLER dagar sedan nollställning överskrids."
+        "description": "Filteralarm utlöses när ANTINGEN driftstimmar ELLER dagar sedan nollställning överskrids. Det slår på sensorn ”Filtret behöver göras rent”; inget meddelande skickas av sig självt."
       }
     }
   },

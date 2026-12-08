@@ -358,6 +358,21 @@ async def test_reconfigure_updates_host_and_password_and_the_title_follows(hass,
     connects.assert_awaited_once_with(hass, "192.168.1.200", "new")
 
 
+@pytest.mark.parametrize("typed", [{}, {"api_key": ""}])
+async def test_reconfigure_without_a_password_keeps_the_current_one(hass, connects, typed):
+    entry = make_entry(hass)
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "192.168.1.200", **typed}
+    )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["host"] == "192.168.1.200"
+    assert entry.data["api_key"] == "old"
+    connects.assert_awaited_once_with(hass, "192.168.1.200", "old")
+
+
 async def test_reconfigure_keeps_a_title_the_user_chose(hass, connects):
     entry = make_entry(hass, title="Kitchen hood")
     result = await entry.start_reconfigure_flow(hass)

@@ -10,8 +10,8 @@
           "enable_decolight": "Aktiver dekorasjonslys"
         },
         "data_description": {
-          "host": "Hettens IP-adresse på nettverket ditt.",
-          "api_key": "API-passordet som er satt i Thermex-appen.",
+          "host": "Hettens IP-adresse på nettverket ditt. Du finner den i ruterens enhetsliste under et navn som begynner med Thermex-ESP.",
+          "api_key": "Settes i Thermex Remote-appen: tannhjulfanen → Smart Home.",
           "enable_decolight": "Slå på hvis hettemodellen din har dekorasjonslys (Decolight)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Aktiver dekorasjonslys"
         },
         "data_description": {
-          "api_key": "API-passordet som er satt i Thermex-appen.",
+          "api_key": "Settes i Thermex Remote-appen: tannhjulfanen → Smart Home.",
           "enable_decolight": "Slå på hvis hettemodellen din har dekorasjonslys (Decolight)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API-passord"
         },
         "data_description": {
-          "api_key": "Hettens nåværende API-passord."
+          "api_key": "Hettens nåværende API-passord. Settes i Thermex Remote-appen: tannhjulfanen → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "Hettens nye IP-adresse.",
-          "api_key": "API-passordet som er satt i Thermex-appen."
+          "api_key": "La feltet stå tomt for å beholde nåværende passord."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Antall dager siden filtertiden sist ble tilbakestilt, deretter vises rengjøringsvarselet.",
           "fan_auto_off_delay": "Standard forsinkelse i minutter for knappen og handlingen for forsinket avslåing."
         },
-        "description": "Filtervarsel utløses når ENTEN grense for driftstimer ELLER dager siden tilbakestilling overskrides."
+        "description": "Filtervarsel utløses når ENTEN grense for driftstimer ELLER dager siden tilbakestilling overskrides. Det slår på sensoren «Rengjøring av filter nødvendig»; det sendes ingen melding av seg selv."
       }
     }
   },

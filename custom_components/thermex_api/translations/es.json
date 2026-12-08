@@ -10,8 +10,8 @@
           "enable_decolight": "Activar luz decorativa"
         },
         "data_description": {
-          "host": "La dirección IP de la campana en tu red.",
-          "api_key": "La contraseña de la API establecida en la aplicación de Thermex.",
+          "host": "La dirección IP de la campana en tu red. La encontrarás en la lista de dispositivos de tu router, con un nombre que empieza por Thermex-ESP.",
+          "api_key": "Se define en la app Thermex Remote: pestaña de engranajes → Smart Home.",
           "enable_decolight": "Actívalo si tu modelo de campana tiene luz decorativa (Decolight)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Activar luz decorativa"
         },
         "data_description": {
-          "api_key": "La contraseña de la API establecida en la aplicación de Thermex.",
+          "api_key": "Se define en la app Thermex Remote: pestaña de engranajes → Smart Home.",
           "enable_decolight": "Actívalo si tu modelo de campana tiene luz decorativa (Decolight)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "Contraseña de la API"
         },
         "data_description": {
-          "api_key": "La contraseña actual de la API de la campana."
+          "api_key": "La contraseña actual de la API de la campana. Se define en la app Thermex Remote: pestaña de engranajes → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "La nueva dirección IP de la campana.",
-          "api_key": "La contraseña de la API establecida en la aplicación de Thermex."
+          "api_key": "Déjalo vacío para conservar la contraseña actual."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Días desde el último restablecimiento del tiempo del filtro tras los cuales aparece el aviso de limpieza.",
           "fan_auto_off_delay": "Retardo predeterminado, en minutos, del botón y la acción de apagado diferido."
         },
-        "description": "El aviso del filtro se activa cuando se supera el límite de horas de funcionamiento O el de días desde el restablecimiento."
+        "description": "El aviso del filtro se activa cuando se supera el límite de horas de funcionamiento O el de días desde el restablecimiento. Activa el sensor «Limpieza del filtro necesaria»; no se envía ningún mensaje por sí solo."
       }
     }
   },

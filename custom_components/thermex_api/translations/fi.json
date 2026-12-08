@@ -10,8 +10,8 @@
           "enable_decolight": "Ota tunnelmavalo käyttöön"
         },
         "data_description": {
-          "host": "Liesituulettimen IP-osoite verkossasi.",
-          "api_key": "Thermex-sovelluksessa asetettu API-salasana.",
+          "host": "Liesituulettimen IP-osoite verkossasi. Löydät sen reitittimen laiteluettelosta nimellä, joka alkaa Thermex-ESP.",
+          "api_key": "Asetetaan Thermex Remote -sovelluksessa: hammasratasvälilehti → Smart Home.",
           "enable_decolight": "Ota käyttöön, jos liesituulettimessasi on tunnelmavalo (Decolight)."
         }
       },
@@ -23,7 +23,7 @@
           "enable_decolight": "Ota tunnelmavalo käyttöön"
         },
         "data_description": {
-          "api_key": "Thermex-sovelluksessa asetettu API-salasana.",
+          "api_key": "Asetetaan Thermex Remote -sovelluksessa: hammasratasvälilehti → Smart Home.",
           "enable_decolight": "Ota käyttöön, jos liesituulettimessasi on tunnelmavalo (Decolight)."
         }
       },
@@ -34,7 +34,7 @@
           "api_key": "API-salasana"
         },
         "data_description": {
-          "api_key": "Liesituulettimen nykyinen API-salasana."
+          "api_key": "Liesituulettimen nykyinen API-salasana. Asetetaan Thermex Remote -sovelluksessa: hammasratasvälilehti → Smart Home."
         }
       },
       "reconfigure": {
@@ -46,7 +46,7 @@
         },
         "data_description": {
           "host": "Liesituulettimen uusi IP-osoite.",
-          "api_key": "Thermex-sovelluksessa asetettu API-salasana."
+          "api_key": "Jätä tyhjäksi, jos haluat säilyttää nykyisen salasanan."
         }
       },
       "moved": {
@@ -88,7 +88,7 @@
           "fan_alert_days": "Päivien määrä suodattimen käyttöajan viimeisestä nollauksesta, jonka jälkeen puhdistusilmoitus annetaan.",
           "fan_auto_off_delay": "Viivästetyn sammutuksen painikkeen ja toiminnon oletusviive minuutteina."
         },
-        "description": "Suodatinilmoitus aktivoituu, kun JOKO käyttötuntien raja TAI päivien määrä nollauksesta ylittyy."
+        "description": "Suodatinilmoitus aktivoituu, kun JOKO käyttötuntien raja TAI päivien määrä nollauksesta ylittyy. Se kytkee anturin ”Suodattimen puhdistus tarpeen” päälle; viestiä ei lähetetä itsestään."
       }
     }
   },
