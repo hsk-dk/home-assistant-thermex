@@ -40,7 +40,10 @@ async def test_diagnostics(mock_hass, mock_hub, mock_config_entry, runtime_manag
         "last_reset": "2026-01-15T10:00:00+00:00",
         "days_since_reset": 3,
     }
-    assert "api_key" not in str(result)
+    assert result["data"]["api_key"] == "**REDACTED**"
+    assert result["data"]["host"] == "**REDACTED**"
+    assert result["options"] == dict(mock_config_entry.options)
+    assert mock_config_entry.data["api_key"] not in str(result)
 
 
 @pytest.mark.asyncio
