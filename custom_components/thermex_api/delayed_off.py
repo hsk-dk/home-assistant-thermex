@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DEFAULT_DELAYED_OFF_MINUTES,
-    DELAYED_OFF_RETRIES,
+    DELAYED_OFF_CATCH_UP_MINUTES,
     DELAYED_OFF_RETRY_SECONDS,
     DELAYED_TURNOFF_COUNTDOWN_INTERVAL,
     DOMAIN,
@@ -29,13 +29,16 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+_CATCH_UP = timedelta(minutes=DELAYED_OFF_CATCH_UP_MINUTES)
+
 
 class DelayedOffManager:
     """Turns the fan off after the configured delay.
 
-    The due time is stored, so the timer is resumed after a reload or restart (one
-    that came due while Home Assistant was down is dropped). Entities listen for
-    changes with `async_add_listener`.
+    The due time is stored, so the timer is resumed after a reload or restart. A
+    turn-off that is missed (Home Assistant was down, or the hood out of reach) is
+    still carried out for a while after it was due, then dropped. Entities listen
+    for changes with `async_add_listener`.
     """
 
     def __init__(
@@ -147,7 +150,8 @@ class DelayedOffManager:
 
         A timer is only resumed while the fan is still running: if it was switched off
         in the meantime (e.g. with the remote), turning it off later would surprise
-        whoever switched it on again. One that is further away than a timer can be
+        whoever switched it on again. One that came due a short while ago is carried
+        out at once; an older one is dropped. One that is further away than a timer can be
         set is not believed either: it comes from a clock that was wrong when it was
         stored or is wrong now (a Raspberry Pi without a clock before the time sync),
         and would otherwise keep the fan running for years.
@@ -157,7 +161,7 @@ class DelayedOffManager:
             return
         now = dt_util.utcnow()
         if (
-            now < due <= now + timedelta(minutes=MAX_DELAYED_OFF_MINUTES)
+            now - _CATCH_UP <= due <= now + timedelta(minutes=MAX_DELAYED_OFF_MINUTES)
             and self._fan_running()
         ):
             self._arm(due)
@@ -210,7 +214,8 @@ class DelayedOffManager:
 
     async def _due(self, _now: datetime) -> None:
         """The delay has passed: turn the fan off."""
-        _LOGGER.info("Executing delayed turn-off")
+        if not self._attempt:
+            _LOGGER.info("Executing delayed turn-off")
         self._off_handle = None
         self._attempt += 1
         generation = self._generation
@@ -225,10 +230,13 @@ class DelayedOffManager:
         if error is not None:
             if self._shut_down:
                 return  # still saved: the timer resumes after the reload
-            if self._attempt < DELAYED_OFF_RETRIES:
-                # The hood may just be reconnecting: keep the timer and try again
-                _LOGGER.warning(
-                    "Delayed turn-off failed (%s), trying again in %d seconds",
+            next_try = dt_util.utcnow() + timedelta(seconds=DELAYED_OFF_RETRY_SECONDS)
+            if self.scheduled_time and next_try <= self.scheduled_time + _CATCH_UP:
+                # The hood may be out of reach for a while: keep the timer and try
+                # again. One warning is enough; the rest would fill the log.
+                _LOGGER.log(
+                    logging.WARNING if self._attempt == 1 else logging.DEBUG,
+                    "Delayed turn-off failed (%s), trying again every %d seconds",
                     error,
                     DELAYED_OFF_RETRY_SECONDS,
                 )
