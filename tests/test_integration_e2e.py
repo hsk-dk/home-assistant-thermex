@@ -82,12 +82,29 @@ class FakeHood:
                 await ws.send_json({"Response": "Status", "Status": 200, "Data": self.state})
             elif req == "update":
                 self.updates.append(payload["Data"])
+                status = 200
                 for section, values in payload["Data"].items():
                     self.state[section].update(values)
-                    if section == "Light" and not values.get("lightonoff"):
-                        self.state[section]["lightbrightness"] = 0
-                await ws.send_json({"Response": "Update", "Status": 200})
+                    self._settle(section)
+                    # The real hood carries out a command that runs the fan, and answers 400
+                    if section == "Fan" and values.get("fanonoff"):
+                        status = 400
+                await ws.send_json({"Response": "Update", "Status": status})
         return ws
+
+    def _settle(self, section: str) -> None:
+        """What the hood keeps is not always what it was sent."""
+        state = self.state[section]
+        if section == "Fan":
+            if not state["fanonoff"]:
+                state["fanspeed"] = 0
+            return
+        prefix = section.lower()  # "light" or "decolight"
+        state[f"{prefix}brightness"] = max(0, min(100, state[f"{prefix}brightness"]))
+        if not state[f"{prefix}onoff"]:
+            state[f"{prefix}brightness"] = 0
+            if section == "Decolight":
+                state.update(decolightr=0, decolightg=0, decolightb=0)
 
     async def notify(self, section: str, values: dict) -> None:
         """The hood tells everyone about a change made on its remote."""

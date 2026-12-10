@@ -28,6 +28,7 @@ from .const import (
     MIN_CONNECTION_LIFETIME,
     MIN_CONNECTION_LIFETIME_PAUSE,
     QUIET_AFTER_QUICK_CLOSES,
+    RECONNECT_WAIT_TIMEOUT,
     THERMEX_NOTIFY,
     WEBSOCKET_PATH,
     WEBSOCKET_REQUEST_TIMEOUT,
@@ -106,6 +107,7 @@ class ThermexHub:
         self._heartbeat_lock = asyncio.Lock()  # Prevent concurrent heartbeats
         self._last_heartbeat = 0.0  # Track last heartbeat time
         self._connection_timeout = DEFAULT_CONNECTION_TIMEOUT
+        self._reconnect_wait: float = RECONNECT_WAIT_TIMEOUT
 
     @property
     def signal(self) -> str:
@@ -185,14 +187,14 @@ class ThermexHub:
         """Wait for another task to complete reconnection."""
         _LOGGER.debug("Reconnection in progress, waiting...")
         try:
-            await asyncio.wait_for(self._reconnect_event.wait(), timeout=10.0)
+            await asyncio.wait_for(self._reconnect_event.wait(), timeout=self._reconnect_wait)
             if self._ws and not self._ws.closed:
                 _LOGGER.debug("Connection restored by another task")
                 return
             # Reconnection completed but connection still dead
             raise ConnectionError("Reconnection completed but connection failed")
         except TimeoutError:
-            raise ConnectionError("Reconnection timeout - waited 10 seconds")
+            raise ConnectionError(f"Reconnection timeout - waited {self._reconnect_wait:g} seconds")
     
     async def _perform_reconnection(self) -> None:
         """Perform the actual reconnection with retries."""
