@@ -158,8 +158,29 @@ async def test_the_longest_allowed_delay_is_still_resumed(manager, runtime, time
 
 
 @pytest.mark.asyncio
-async def test_timer_that_came_due_while_down_is_dropped(manager, runtime, timers):
+async def test_a_turn_off_that_came_due_a_short_while_ago_is_carried_out(manager, runtime, timers):
+    runtime.set_delayed_off(dt_util.now() - timedelta(minutes=14))
+
+    manager.restore()
+
+    assert manager.active
+    assert timers[0][0] == 0  # at once
+
+
+@pytest.mark.asyncio
+async def test_a_missed_turn_off_leaves_a_fan_that_is_off_alone(manager, runtime, running, timers):
     runtime.set_delayed_off(dt_util.now() - timedelta(minutes=5))
+    running["fan"] = False
+
+    manager.restore()
+
+    assert not manager.active and timers == []
+    assert runtime.get_delayed_off() is None
+
+
+@pytest.mark.asyncio
+async def test_a_turn_off_that_is_long_overdue_is_dropped(manager, runtime, timers):
+    runtime.set_delayed_off(dt_util.now() - timedelta(minutes=16))
 
     manager.restore()
 
@@ -224,14 +245,21 @@ async def test_a_failed_turn_off_is_tried_again_and_the_timer_is_kept(manager, m
 
 
 @pytest.mark.asyncio
-async def test_the_turn_off_gives_up_after_the_last_attempt(manager, mock_hub, runtime, timers, caplog):
+async def test_the_turn_off_is_tried_for_15_minutes_then_given_up(
+    manager, mock_hub, runtime, timers, caplog, freezer
+):
     mock_hub.send_update = AsyncMock(side_effect=HomeAssistantError("offline"))
-    await manager.async_start()
+    await manager.async_start(10)
+    freezer.tick(timedelta(minutes=10))
 
-    for _ in range(3):
+    attempts = 0
+    while manager.active and attempts < 100:
         await manager._due(dt_util.now())
+        attempts += 1
+        freezer.tick(timedelta(seconds=30))
 
-    assert mock_hub.send_update.await_count == 3
+    assert attempts == 31  # at once, then every 30 seconds up to 15 minutes late
+    assert [r.levelname for r in caplog.records if "trying again" in r.message].count("WARNING") == 1
     assert not manager.active
     assert runtime.get_delayed_off() is None
     assert "Delayed turn-off failed: offline" in caplog.text

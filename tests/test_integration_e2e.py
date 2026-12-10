@@ -699,6 +699,24 @@ async def test_a_delayed_turn_off_is_dropped_if_the_fan_was_switched_off_meanwhi
     assert attributes["delayed_off_active"] is False
 
 
+async def test_a_turn_off_missed_during_a_restart_is_carried_out_afterwards(hass, entry, hood):
+    fan_id = entity_id(hass, "fan", "fan")
+    hood.state["Fan"].update({"fanonoff": 1, "fanspeed": 2})
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    # As if Home Assistant had been down when the turn-off came due, 7 minutes ago
+    runtime = entry.runtime_data.runtime_manager
+    runtime.set_delayed_off(dt_util.utcnow() - timedelta(minutes=7))
+    await runtime.save()
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await wait_for(hass, lambda: hood.state["Fan"]["fanonoff"] == 0)
+    await settle(hass)
+
+    assert hass.states.get(fan_id).state == STATE_OFF
+    assert hass.states.get(fan_id).attributes["delayed_off_active"] is False
+
+
 async def test_the_running_time_is_kept_over_a_reload_and_counted_again_afterwards(hass, entry, hood):
     class Clock:
         t = 1_000_000.0
