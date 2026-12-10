@@ -105,6 +105,19 @@ async def _async_validate_connection(hass: HomeAssistant, host: str, api_key: st
     return None
 
 
+def _typed_values(user_input: Mapping[str, Any], error: str) -> dict[str, Any]:
+    """What to fill back into a form that is shown again after an error.
+
+    Only what was just typed, never a stored password; a password the hood rejected
+    is left out.
+    """
+    return {
+        key: value
+        for key, value in user_input.items()
+        if not (key == "api_key" and error == "invalid_auth")
+    }
+
+
 async def _async_still_answers(entry: ConfigEntry) -> bool:
     """Whether the hood answers on the connection in use right now.
 
@@ -155,7 +168,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if host is None:
             return self.async_show_form(
                 step_id="user",
-                data_schema=STEP_USER_DATA_SCHEMA,
+                data_schema=self.add_suggested_values_to_schema(
+                    STEP_USER_DATA_SCHEMA, _typed_values(user_input, "invalid_host")
+                ),
                 errors={"host": "invalid_host"},
             )
 
@@ -172,7 +187,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if error:
             return self.async_show_form(
                 step_id="user",
-                data_schema=STEP_USER_DATA_SCHEMA,
+                data_schema=self.add_suggested_values_to_schema(
+                    STEP_USER_DATA_SCHEMA, _typed_values(user_input, error)
+                ),
                 errors={"base": error},
             )
 
@@ -292,6 +309,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Ask for the API password of a discovered hood."""
         assert self._discovered_host is not None
         errors: dict[str, str] = {}
+        typed: dict[str, Any] = {}
 
         if user_input is not None:
             # It may have been added by hand while this card was waiting
@@ -315,10 +333,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     options={"enable_decolight": user_input["enable_decolight"]},
                 )
             errors["base"] = error
+            typed = _typed_values(user_input, error)
 
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=STEP_DISCOVERY_DATA_SCHEMA,
+            data_schema=self.add_suggested_values_to_schema(STEP_DISCOVERY_DATA_SCHEMA, typed),
             description_placeholders={"host": self._discovered_host},
             errors=errors,
         )
@@ -360,7 +379,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 STEP_RECONFIGURE_DATA_SCHEMA,
                 # The stored password is not sent back to the browser
-                {"host": (user_input or entry.data)["host"]},
+                _typed_values(user_input, errors.get("base", ""))
+                if user_input
+                else {"host": entry.data["host"]},
             ),
             errors=errors,
         )
@@ -375,6 +396,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Ask for a new API password."""
         reauth_entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
+        typed: dict[str, Any] = {}
 
         if user_input is not None:
             error = await _async_validate_connection(
@@ -382,6 +404,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             if error:
                 errors["base"] = error
+                typed = _typed_values(user_input, error)
             else:
                 return self.async_update_reload_and_abort(
                     reauth_entry, data_updates={"api_key": user_input["api_key"]}
@@ -389,7 +412,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required("api_key"): PASSWORD_SELECTOR}),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required("api_key"): PASSWORD_SELECTOR}), typed
+            ),
             description_placeholders={"host": reauth_entry.data["host"]},
             errors=errors,
         )

@@ -209,6 +209,12 @@ class TestHoursUntilCleaningSensor:
 
         assert sensor.native_value == 30
 
+    def test_has_no_floating_point_tail(self, sensor, coordinator, runtime_manager):
+        coordinator.config_entry.options = {"fan_alert_hours": 30}
+        runtime_manager.get_runtime_hours.return_value = 29.9
+
+        assert sensor.native_value == 0.1  # not 0.10000000000000142
+
     def test_stays_at_zero_once_cleaning_is_due(self, sensor, coordinator, runtime_manager):
         coordinator.config_entry.options = {"fan_alert_hours": 30}
         runtime_manager.get_runtime_hours.return_value = 45

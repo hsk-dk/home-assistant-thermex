@@ -10,6 +10,7 @@ from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import (
+    CONF_MAC,
     EVENT_HOMEASSISTANT_STOP,
     STATE_OFF,
     STATE_ON,
@@ -17,6 +18,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
@@ -1342,3 +1344,64 @@ async def test_a_session_the_hood_no_longer_accepts_logs_in_again(hass, entry, h
     assert hood.sockets[-1] is not first
     assert hub.available
     assert "401" in hub.last_error
+
+
+# --- The device page, and forms that are shown again -------------------------------------------
+
+
+def hood_device(hass, entry):
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device
+
+
+async def test_no_firmware_version_is_shown_and_an_old_one_is_removed(hass, entry, hood):
+    device = hood_device(hass, entry)
+    assert device.sw_version is None
+    dr.async_get(hass).async_update_device(device.id, sw_version="1.1")  # as 3.7 left it
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    assert hood_device(hass, entry).sw_version is None
+
+
+async def test_the_mac_address_is_on_the_device_only_while_it_is_known(hass, entry, hood):
+    mac = "aa:bb:cc:dd:ee:ff"
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_MAC: mac})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert hood_device(hass, entry).connections == {(dr.CONNECTION_NETWORK_MAC, mac)}
+
+    data = {key: value for key, value in entry.data.items() if key != CONF_MAC}
+    hass.config_entries.async_update_entry(entry, data=data)  # as Reconfigure does
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    assert hood_device(hass, entry).connections == set()
+
+
+def suggested(result) -> dict:
+    return {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+
+
+@pytest.mark.parametrize(
+    ("error", "kept"),
+    [
+        ("cannot_connect", {"host": "10.0.0.9", "api_key": "typed", "enable_decolight": True}),
+        ("invalid_auth", {"host": "10.0.0.9", "enable_decolight": True}),
+    ],
+)
+async def test_the_setup_form_keeps_what_was_typed(hass, enable_custom_integrations, error, kept):
+    typed = {"host": "10.0.0.9", "api_key": "typed", "enable_decolight": True}
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    with patch(
+        "custom_components.thermex_api.config_flow._async_validate_connection", return_value=error
+    ):
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], typed)
+
+    assert result["errors"] == {"base": error}
+    assert suggested(result) == kept

@@ -144,7 +144,8 @@ class HoursUntilCleaningSensor(_RuntimeSensor):
     @property
     def native_value(self) -> float:
         threshold: float = self.coordinator.config_entry.options.get("fan_alert_hours", DEFAULT_ALERT_HOURS)
-        return max(0.0, threshold - self._runtime_manager.get_runtime_hours())
+        # Rounded like the running time: 120 - 119.9 is not 0.1 in floating point
+        return round(max(0.0, threshold - self._runtime_manager.get_runtime_hours()), 2)
 
 
 class DaysSinceResetSensor(ThermexEntity, SensorEntity):
