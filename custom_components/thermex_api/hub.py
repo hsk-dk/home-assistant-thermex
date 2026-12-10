@@ -411,6 +411,15 @@ class ThermexHub:
                             if fut and not fut.done():
                                 fut.set_result(payload)
 
+                            if payload["Response"] in ("Status", "Update") and payload.get("Status") == 401:
+                                # The hood no longer counts us as logged in: only a new
+                                # connection logs in again (and asks for a new password
+                                # if that is what changed)
+                                self.last_error = "The hood no longer accepts the login (status 401)"
+                                errored = True
+                                await ws.close()
+                                break
+
                             if payload["Response"] == "Status":
                                 self.last_status = payload
                                 data = payload.get("Data", {}) or {}
@@ -749,7 +758,7 @@ class ThermexHub:
             ) from err
         status = resp.get("Status")
         if status != 200:
-            if await self._fan_update_applied(body):
+            if status == 400 and await self._fan_update_applied(body):
                 _LOGGER.debug(
                     "Update %s answered status %s but the hood applied it", body, status
                 )

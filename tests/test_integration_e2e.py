@@ -1310,3 +1310,17 @@ async def test_an_oversized_message_drops_the_connection(hass, entry, hood):
     hub = entry.runtime_data.hub
     assert not hub.available
     assert "exceeds" in hub.last_error
+
+
+@pytest.mark.parametrize("response", ["Status", "Update"])
+async def test_a_session_the_hood_no_longer_accepts_logs_in_again(hass, entry, hood, response):
+    hub = entry.runtime_data.hub
+    first = hood.sockets[-1]
+    with patch("custom_components.thermex_api.hub.MIN_CONNECTION_LIFETIME", 0):
+        await first.send_json({"Response": response, "Status": 401})
+        await settle(hass, 0.5)
+
+    assert first.closed
+    assert hood.sockets[-1] is not first
+    assert hub.available
+    assert "401" in hub.last_error
