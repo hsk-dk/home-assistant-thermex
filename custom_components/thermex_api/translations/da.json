@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Forsinket slukning",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Gennemført",
+                "cancelled": "Annulleret",
+                "failed": "Mislykket"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Seneste nulstilling af filtertid"

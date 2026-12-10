@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Delayed turn-off",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Finished",
+                "cancelled": "Cancelled",
+                "failed": "Failed"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Grease filter last reset"

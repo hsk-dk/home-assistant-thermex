@@ -50,28 +50,33 @@ class ThermexState:
     decolight: DecolightState | None = None
 
 
+def _within(value: Any, highest: int) -> int:
+    """A number from the hood, kept within 0..highest."""
+    return max(0, min(highest, int(value or 0)))
+
+
 def _parse_fan(section: Mapping[str, Any]) -> FanState:
     return FanState(
         on=bool(section.get("fanonoff", 0)),
-        speed=int(section.get("fanspeed", 0) or 0),
+        speed=_within(section.get("fanspeed", 0), max(SPEED_BY_PRESET.values())),
     )
 
 
 def _parse_light(section: Mapping[str, Any]) -> LightState:
     return LightState(
         on=bool(section.get("lightonoff", 0)),
-        brightness=int(section.get("lightbrightness", 1) or 0),
+        brightness=_within(section.get("lightbrightness", 1), 100),
     )
 
 
 def _parse_decolight(section: Mapping[str, Any]) -> DecolightState:
     return DecolightState(
         on=bool(section.get("decolightonoff", 0)),
-        brightness=int(section.get("decolightbrightness", 1) or 0),
+        brightness=_within(section.get("decolightbrightness", 1), 100),
         rgb=(
-            int(section.get("decolightr", 0) or 0),
-            int(section.get("decolightg", 0) or 0),
-            int(section.get("decolightb", 0) or 0),
+            _within(section.get("decolightr", 0), 255),
+            _within(section.get("decolightg", 0), 255),
+            _within(section.get("decolightb", 0), 255),
         ),
     )
 

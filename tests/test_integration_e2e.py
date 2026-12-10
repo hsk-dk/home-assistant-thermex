@@ -563,7 +563,7 @@ async def test_start_delayed_off_with_minutes_overrides_the_option(hass, entry, 
     attrs = hass.states.get(fan_id).attributes
     assert attrs["delayed_off_active"] is True
     assert attrs["delayed_off_remaining"] == 3
-    assert attrs["delayed_off_delay"] == 5  # the option (fan_auto_off_delay) is untouched
+    assert attrs["delayed_off_delay"] == 3  # this run's, not the option's 5
 
 
 async def test_start_delayed_off_without_minutes_uses_the_option(hass, entry, hood):
@@ -1422,3 +1422,83 @@ async def test_the_setup_form_keeps_what_was_typed(hass, enable_custom_integrati
 
     assert result["errors"] == {"base": error}
     assert suggested(result) == kept
+
+
+# --- How a delayed turn-off ends ----------------------------------------------------------------
+
+
+def outcome(hass) -> str | None:
+    return hass.states.get(entity_id(hass, "event", "delayed_off_result")).attributes.get("event_type")
+
+
+async def start_timer(hass, hood, minutes: int = 5) -> str:
+    fan_id = entity_id(hass, "fan", "fan")
+    hood.state["Fan"].update({"fanonoff": 1, "fanspeed": 2})
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 2})
+    await settle(hass)
+    await hass.services.async_call(
+        DOMAIN, "start_delayed_off", {"entity_id": fan_id, "minutes": minutes}, blocking=True
+    )
+    return fan_id
+
+
+async def test_the_timer_turning_the_fan_off_is_reported_as_finished(hass, entry, hood):
+    await start_timer(hass, hood)
+    assert outcome(hass) is None
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=6))
+    await settle(hass)
+
+    assert hood.state["Fan"]["fanonoff"] == 0
+    assert outcome(hass) == "finished"  # not "cancelled" by our own "off" coming back
+
+
+@pytest.mark.parametrize("how", ["action", "remote off", "turned up"])
+async def test_a_cancelled_turn_off_is_reported(hass, entry, hood, how):
+    fan_id = await start_timer(hass, hood)
+
+    if how == "action":
+        await hass.services.async_call(DOMAIN, "cancel_delayed_off", {"entity_id": fan_id}, blocking=True)
+    elif how == "remote off":
+        await hood.notify("Fan", {"fanonoff": 0, "fanspeed": 0})
+    else:
+        await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 4})
+    await settle(hass)
+
+    assert outcome(hass) == "cancelled"
+
+
+async def test_a_turn_off_missed_for_too_long_is_reported_as_failed_after_a_restart(hass, entry, hood):
+    await start_timer(hass, hood)
+    runtime = entry.runtime_data.runtime_manager
+    runtime.set_delayed_off(dt_util.utcnow() - timedelta(minutes=40))
+    await runtime.save()
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+
+    assert outcome(hass) == "failed"
+    assert hood.state["Fan"]["fanonoff"] == 1  # left alone
+
+
+async def test_the_delay_shown_is_the_running_timers_also_after_a_reload(hass, entry, hood):
+    fan_id = await start_timer(hass, hood, minutes=45)
+    assert hass.states.get(fan_id).attributes["delayed_off_delay"] == 45
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert hass.states.get(fan_id).attributes["delayed_off_delay"] == 45
+
+    await hass.services.async_call(DOMAIN, "cancel_delayed_off", {"entity_id": fan_id}, blocking=True)
+    await settle(hass)
+    assert hass.states.get(fan_id).attributes["delayed_off_delay"] == 5  # the option again
+
+
+async def test_values_outside_the_hoods_ranges_are_limited(hass, entry, hood, caplog):
+    await hood.notify("Light", {"lightonoff": 1, "lightbrightness": 10**400})
+    await hood.notify("Fan", {"fanonoff": 1, "fanspeed": 99})
+    await settle(hass)
+
+    assert hass.states.get(entity_id(hass, "light", "light")).attributes["brightness"] == 255
+    assert hass.states.get(entity_id(hass, "fan", "fan")).attributes["preset_mode"] == "boost"
+    assert "Unexpected error" not in caplog.text

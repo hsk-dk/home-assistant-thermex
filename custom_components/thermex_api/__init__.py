@@ -46,7 +46,7 @@ from .runtime_manager import RuntimeManager
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["light", "fan", "sensor", "binary_sensor", "button"]
+PLATFORMS = ["light", "fan", "sensor", "binary_sensor", "button", "event"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

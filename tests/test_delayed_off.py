@@ -378,3 +378,50 @@ async def test_the_turn_off_time_is_right_when_the_clocks_change(
         assert timers[0][0] == 600  # seconds until the turn-off
     finally:
         dt_util.set_default_time_zone(original)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("stopped", "outcome"), [(False, None), (True, "cancelled")])
+async def test_the_fan_stopping_while_a_failing_off_is_sent(
+    manager, mock_hub, timers, stopped, outcome
+):
+    heard = []
+
+    async def send(_body):
+        if stopped:
+            manager.cancel_soon()
+        raise HomeAssistantError("lost")
+
+    mock_hub.send_update = AsyncMock(side_effect=send)
+    manager.async_add_outcome_listener(heard.append)
+    await manager.async_start(5)
+
+    await manager._due(dt_util.now())
+
+    assert heard == ([outcome] if outcome else [])
+    assert manager.active is not stopped  # still trying, or done
+
+
+@pytest.mark.asyncio
+async def test_giving_up_is_reported_as_failed(manager, mock_hub, timers, freezer):
+    heard = []
+    mock_hub.send_update = AsyncMock(side_effect=HomeAssistantError("offline"))
+    manager.async_add_outcome_listener(heard.append)
+    await manager.async_start(1)
+    freezer.tick(timedelta(minutes=17))
+
+    await manager._due(dt_util.now())
+
+    assert heard == ["failed"]
+
+
+@pytest.mark.asyncio
+async def test_an_outcome_from_before_anyone_listened_is_passed_on_once(manager, runtime, timers):
+    runtime.set_delayed_off(dt_util.now() - timedelta(hours=1))
+    manager.restore()
+    first, second = [], []
+
+    manager.async_add_outcome_listener(first.append)
+    manager.async_add_outcome_listener(second.append)
+
+    assert (first, second) == (["failed"], [])

@@ -52,6 +52,7 @@ def delayed_off():
     d.remaining = 0
     d.scheduled_time = None
     d.delay_minutes = 60
+    d.active_delay_minutes = 60
     d.async_start = AsyncMock()
     d.async_cancel = AsyncMock()
     d.async_add_listener = MagicMock(return_value=MagicMock())
