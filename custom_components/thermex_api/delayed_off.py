@@ -31,6 +31,12 @@ _LOGGER = logging.getLogger(__name__)
 
 _CATCH_UP = timedelta(minutes=DELAYED_OFF_CATCH_UP_MINUTES)
 
+# How a turn-off can end
+FINISHED = "finished"  # the timer turned the fan off
+CANCELLED = "cancelled"  # by hand, or the fan was switched off or turned up first
+FAILED = "failed"  # given up: the fan may still be running
+OUTCOMES = [FINISHED, CANCELLED, FAILED]
+
 
 class DelayedOffManager:
     """Turns the fan off after the configured delay.
@@ -38,7 +44,8 @@ class DelayedOffManager:
     The due time is stored, so the timer is resumed after a reload or restart. A
     turn-off that is missed (Home Assistant was down, or the hood out of reach) is
     still carried out for a while after it was due, then dropped. Entities listen
-    for changes with `async_add_listener`.
+    for changes with `async_add_listener`, and for how a turn-off ended with
+    `async_add_outcome_listener`.
     """
 
     def __init__(
@@ -63,6 +70,10 @@ class DelayedOffManager:
         self._attempt = 0  # sending attempts made for the current turn-off
         self._generation = 0  # goes up whenever the pending turn-off is dropped
         self._shut_down = False
+        self._outcome_listeners: list[Callable[[str], None]] = []
+        self._unheard: str | None = None  # an outcome nobody was listening for yet
+        self._sending = False  # our own "off" is on its way
+        self._stopped_meanwhile = False  # ... and the fan was stopped or turned up
         self._lock = asyncio.Lock()  # a start or cancel finishes before the next one
 
     @property
@@ -87,6 +98,37 @@ class DelayedOffManager:
     def _notify(self) -> None:
         for update in list(self._listeners):
             update()
+
+    @callback
+    def async_add_outcome_listener(self, report: Callable[[str], None]) -> Callable[[], None]:
+        """Call `report` when a turn-off ends; returns the unsubscribe function.
+
+        One that ended while the integration was starting is reported right away.
+        """
+        self._outcome_listeners.append(report)
+        if self._unheard:
+            unheard, self._unheard = self._unheard, None
+            report(unheard)
+
+        @callback
+        def remove() -> None:
+            if report in self._outcome_listeners:
+                self._outcome_listeners.remove(report)
+
+        return remove
+
+    @callback
+    def _report(self, outcome: str) -> None:
+        if not self._outcome_listeners:
+            self._unheard = outcome
+        for report in list(self._outcome_listeners):
+            report(outcome)
+
+    @property
+    def active_delay_minutes(self) -> int:
+        """The delay of the running timer, or the configured one when there is none."""
+        started_with = self._runtime_manager.get_delayed_off_minutes() if self.active else None
+        return started_with or self.delay_minutes
 
     async def async_start(self, minutes: int | None = None) -> None:
         """Start the timer (restarting a running one).
@@ -114,7 +156,7 @@ class DelayedOffManager:
             dt_util.as_local(scheduled).strftime("%H:%M"),
         )
         # Remember it, so a reload or restart does not silently drop the timer
-        self._runtime_manager.set_delayed_off(scheduled)
+        self._runtime_manager.set_delayed_off(scheduled, delay)
         self._arm(scheduled)
         self._notify()
         await self._runtime_manager.save()
@@ -124,23 +166,36 @@ class DelayedOffManager:
         async with self._lock:
             await self._cancel()
 
-    async def _cancel(self) -> None:
+    async def _end(self, outcome: str, generation: int) -> None:
+        """Clear the timer that ran, unless a new one has replaced it meanwhile."""
+        async with self._lock:
+            if generation == self._generation or self._shut_down:
+                await self._cancel(outcome)
+
+    async def _cancel(self, outcome: str = CANCELLED) -> None:
         self._cancel_timers()
         had_saved = self._runtime_manager.get_delayed_off() is not None
         if had_saved:
             self._runtime_manager.set_delayed_off(None)
             await self._runtime_manager.save()
 
-        if self.active or had_saved:
-            _LOGGER.info("Delayed turn-off cancelled")
+        had_timer = self.active or had_saved
         self.active = False
         self.remaining = 0
         self.scheduled_time = None
         self._notify()
+        if had_timer:
+            if outcome == CANCELLED:
+                _LOGGER.info("Delayed turn-off cancelled")
+            self._report(outcome)
 
     @callback
     def cancel_soon(self) -> None:
         """Cancel from a callback (the fan was switched off by other means)."""
+        if self._sending:
+            # Most likely our own "off" showing: decided when it has been answered
+            self._stopped_meanwhile = True
+            return
         if self.active or self._lock.locked():  # also one that is just being started
             self._hass.async_create_task(self.async_cancel())
 
@@ -168,6 +223,7 @@ class DelayedOffManager:
         else:
             self._runtime_manager.set_delayed_off(None)
             self._hass.async_create_task(self._runtime_manager.save())
+            self._report(FAILED if self._fan_running() else CANCELLED)
 
     @callback
     def shutdown(self) -> None:
@@ -220,16 +276,24 @@ class DelayedOffManager:
         self._attempt += 1
         generation = self._generation
         error: HomeAssistantError | None = None
+        self._sending, self._stopped_meanwhile = True, False
         try:
             await self._hub.send_update({"Fan": {"fanonoff": 0, "fanspeed": 0}})
         except HomeAssistantError as err:
             error = err
+        finally:
+            self._sending = False
         if generation != self._generation and not self._shut_down:
             # Cancelled or replaced while sending: a new timer is not ours to touch
             return
+        outcome = FINISHED
         if error is not None:
             if self._shut_down:
                 return  # still saved: the timer resumes after the reload
+            if self._stopped_meanwhile:
+                await self._end(CANCELLED, generation)
+                return
+            outcome = FAILED
             next_try = dt_util.utcnow() + timedelta(seconds=DELAYED_OFF_RETRY_SECONDS)
             if self.scheduled_time and next_try <= self.scheduled_time + _CATCH_UP:
                 # The hood may be out of reach for a while: keep the timer and try
@@ -246,4 +310,4 @@ class DelayedOffManager:
                 return
             _LOGGER.error("Delayed turn-off failed: %s", error)
         self._attempt = 0
-        await self.async_cancel()
+        await self._end(outcome, generation)

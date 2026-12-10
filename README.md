@@ -76,6 +76,7 @@ In the **Thermex Remote** app:
   - Last reset time, and days since it
   - Delayed turn-off time (when the fan will be switched off)
 - **Binary Sensor**: Filter cleaning alert (hours and days thresholds)
+- **Event**: Delayed turn-off (finished, cancelled or failed)
 - **Buttons**: 
   - Reset filter time (press twice within 10 seconds: the first press only asks for confirmation, to avoid resetting by mistake. Home Assistant records the first press as a press of the button, so the button's own timestamp is not proof of a reset; the "Last grease filter time reset" sensor is. Automations and scripts should use the `thermex_api.reset_runtime` action, which resets at once)
   - Start delayed turn-off
@@ -86,9 +87,10 @@ In the **Thermex Remote** app:
 - **Fan levels** are the four presets Low, Medium, High and Boost (25 / 50 / 75 / 100 %). There is no "off" preset: turn the fan off. Turning it on without a level uses the level it had last.
 - **Entity IDs** are made from the names when the hood is added, so they follow the language of Home Assistant at that moment (the fan is `fan.thermex_hood`). Look them up under Settings → Devices & Services → Thermex Hood before copying an example from here.
 - **The filter time** starts counting the first time the fan runs after the integration is added (until then the reset date and the days since it are `unknown`). Time is only counted while Home Assistant can reach the hood: when the hood is offline the counting stops, and starts again with the first status after it is back. The running time is also saved when Home Assistant stops, and every ten minutes while the fan runs.
-- **The fan's attributes** (`runtime_hours`, `delayed_off_remaining` and so on) change while the fan runs (the running time moves every 36 seconds), so the fan's state changes regularly. In an automation that triggers on the fan, use `to:` or an `attribute:`, or it fires all the time.
+- **The fan's attributes** (`runtime_hours`, `delayed_off_remaining` and so on) change while the fan runs (the running time in steps of 0.1 hour, the countdown every minute), so the fan's state changes regularly. In an automation that triggers on the fan, use `to:` or an `attribute:`, or it fires all the time.
 - **The delayed turn-off** survives a reload or restart of Home Assistant, but only if the fan is still running when Home Assistant is back. A turn-off that is missed, because Home Assistant was down or the hood out of reach when it was due, is still carried out if both are back within 15 minutes and the fan is running; after that it is dropped. While Home Assistant cannot see the hood it cannot tell whether someone has switched the fan off and on again, so a late turn-off can stop a fan that was just restarted.
 - **A delayed turn-off is cancelled** when the fan is turned off by other means (remote, app), and when it is turned on or up again (from Home Assistant or the remote). Turning it down keeps the timer.
+- **The *Delayed turn-off* event** (`event.thermex_hood_delayed_turn_off`) tells how a turn-off ended: `finished` (the timer turned the fan off), `cancelled` (by you, or the fan was switched off or turned up first) or `failed` (given up, so the fan may still be running). In an automation, ignore the change from `unavailable`, as in the example below.
 - **While the hood is offline** the filter sensors keep their values, and the `reset_runtime` and `cancel_delayed_off` actions still work; `start_delayed_off` gives an error. If the hood cannot be reached when Home Assistant starts (or the integration is reloaded), all entities are unavailable until it answers; `reset_runtime` still works.
 
 ### Services Available
@@ -163,6 +165,23 @@ actions:
   - action: fan.turn_off
     target:
       entity_id: fan.thermex_hood
+```
+
+**Tell me if a delayed turn-off failed**
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.thermex_hood_delayed_turn_off
+    not_from: "unavailable"
+conditions:
+  - condition: state
+    entity_id: event.thermex_hood_delayed_turn_off
+    attribute: event_type
+    state: "failed"
+actions:
+  - action: notify.notify
+    data:
+      message: "The hood fan could not be turned off."
 ```
 
 **Reset the filter time when you say you have cleaned it** (a script, for example for a dashboard button; the action resets at once, while the button entity asks twice)

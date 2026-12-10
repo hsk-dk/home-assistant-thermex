@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Forsinket avslåing",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Fullført",
+                "cancelled": "Avbrutt",
+                "failed": "Mislyktes"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Siste tilbakestilling av fettfiltertid"

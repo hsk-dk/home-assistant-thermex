@@ -118,6 +118,10 @@ class RuntimeManager:
             elif delayed_off is not None:
                 _LOGGER.warning("Invalid delayed_off_at, ignoring")
 
+            minutes = data.get("delayed_off_minutes")
+            if isinstance(minutes, int) and minutes > 0:
+                validated_data["delayed_off_minutes"] = minutes
+
             self._data = validated_data
             _LOGGER.debug("Runtime data loaded and validated successfully")
             
@@ -227,12 +231,20 @@ class RuntimeManager:
         value = self._data.get("delayed_off_at")
         return parse_datetime(value) if value else None
 
-    def set_delayed_off(self, when: datetime | None) -> None:
+    def get_delayed_off_minutes(self) -> int | None:
+        """The delay the pending turn-off was started with, if known."""
+        minutes: int | None = self._data.get("delayed_off_minutes")
+        return minutes
+
+    def set_delayed_off(self, when: datetime | None, minutes: int | None = None) -> None:
         """Remember (or clear) the pending delayed turn-off."""
+        self._data.pop("delayed_off_minutes", None)
         if when is None:
             self._data.pop("delayed_off_at", None)
-        else:
-            self._data["delayed_off_at"] = when.isoformat()
+            return
+        self._data["delayed_off_at"] = when.isoformat()
+        if minutes is not None:
+            self._data["delayed_off_minutes"] = minutes
 
     def get_last_preset(self) -> str:
         """Get the last preset mode used."""

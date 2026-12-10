@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Apagado diferido",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Completado",
+                "cancelled": "Cancelado",
+                "failed": "Fallido"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Último restablecimiento del tiempo del filtro de grasa"

@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Fördröjd avstängning",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Slutförd",
+                "cancelled": "Avbruten",
+                "failed": "Misslyckades"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Senaste nollställning av filtertiden"

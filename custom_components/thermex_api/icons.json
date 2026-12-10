@@ -11,6 +11,11 @@
         "default": "mdi:timer-off-outline"
       }
     },
+    "event": {
+      "thermex_event_delayed_turn_off": {
+        "default": "mdi:timer-check-outline"
+      }
+    },
     "sensor": {
       "thermex_sensor_connection_status": {
         "default": "mdi:connection"

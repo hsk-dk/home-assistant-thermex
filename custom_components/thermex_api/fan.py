@@ -91,14 +91,16 @@ class ThermexFan(ThermexEntity, FanEntity):
             self._runtime_manager, self.coordinator.config_entry.options
         )
         attributes: dict[str, Any] = {
-            "runtime_hours": alert["runtime_hours"],
-            "filter_time": self._runtime_manager.get_filter_time(),
+            # One decimal, so that a running fan changes state every 6 minutes, not
+            # every 36 seconds. The running time sensor has the full precision.
+            "runtime_hours": round(alert["runtime_hours"], 1),
+            "filter_time": round(self._runtime_manager.get_filter_time(), 1),
             "last_reset": alert["last_reset"],
             "threshold": alert["hours_threshold"],
             "alert": bool(alert["hours_exceeded"] or alert["days_exceeded"]),
             "delayed_off_active": self._delayed_off.active,
             "delayed_off_remaining": self._delayed_off.remaining,
-            "delayed_off_delay": self._delayed_off.delay_minutes,
+            "delayed_off_delay": self._delayed_off.active_delay_minutes,
         }
         if self._delayed_off.scheduled_time:
             attributes["delayed_off_scheduled_time"] = dt_util.as_local(

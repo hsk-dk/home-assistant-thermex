@@ -93,6 +93,20 @@
     }
   },
   "entity": {
+    "event": {
+        "thermex_event_delayed_turn_off": {
+          "name": "Verzögerte Abschaltung",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "finished": "Ausgeführt",
+                "cancelled": "Abgebrochen",
+                "failed": "Fehlgeschlagen"
+              }
+            }
+          }
+        }
+    },
     "sensor": {
       "thermex_sensor_last_reset": {
         "name": "Letzte Rücksetzung der Fettfilterzeit"
