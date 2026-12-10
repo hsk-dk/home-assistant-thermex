@@ -121,8 +121,7 @@ Common fixtures available in `conftest.py`:
 
 Tests run automatically via GitHub Actions:
 
-- **tests.yml** - Runs pytest on every push/PR
-- **coverage.yml** - Generates coverage reports and comments on PRs
+- **tests.yml** - Runs pytest on every push/PR, and comments the coverage on PRs
 
 ## Writing New Tests
 

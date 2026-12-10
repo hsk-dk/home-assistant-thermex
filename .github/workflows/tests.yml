@@ -40,6 +40,42 @@ jobs:
         run: |
           pytest --cov --cov-report=term
 
+      - name: Keep the coverage data for the comment
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.14'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-data
+          path: .coverage
+          include-hidden-files: true
+
+  # Its own job, so that the token that can write to pull requests is not there
+  # while packages from PyPI are installed and run
+  coverage:
+    name: Coverage comment
+    needs: pytest
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-data
+
+      - name: Comment on the pull request
+        uses: py-cov-action/python-coverage-comment-action@50d15ff8768f6d897b04e5a0805bd1a98f7096c4 # v3
+        with:
+          GITHUB_TOKEN: ${{ github.token }}
+          MINIMUM_GREEN: 80
+          MINIMUM_ORANGE: 60
+
   validate:
     name: Code validation
     runs-on: ubuntu-latest

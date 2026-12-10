@@ -158,8 +158,10 @@ class TestThermexHub:
         hub_instance._last_activity = asyncio.get_event_loop().time()
         
         # Don't complete the future, let it timeout
-        with pytest.raises(asyncio.TimeoutError):
-            await hub_instance.send_request("status", {})
+        with patch("custom_components.thermex_api.hub.WEBSOCKET_REQUEST_TIMEOUT", 0.01):
+            with pytest.raises(asyncio.TimeoutError):
+                await hub_instance.send_request("status", {})
+        assert mock_ws.send_json.await_count == 2  # asked once more before giving up
 
     @pytest.mark.asyncio
     async def test_send_request_when_closing(self, hub_instance):
@@ -293,6 +295,7 @@ class TestThermexHub:
     async def test_ensure_connected_max_retries(self, hub_instance):
         """Test _ensure_connected fails after max retries."""
         hub_instance._ws = None
+        hub_instance._reconnect_delay = 0.01
         
         # Mock connect to always fail
         with patch.object(hub_instance, "connect", new_callable=AsyncMock, side_effect=Exception("Connection failed")):
@@ -419,43 +422,10 @@ class TestThermexHub:
             assert hub_instance._ensure_connected.called
 
     @pytest.mark.asyncio
-    async def test_protocol_version_parsing_major_minor(self, hub_instance):
-        """Test protocol version parsing with MajorVersion/MinorVersion."""
-        mock_response = {
-            "Status": 200,
-            "Data": {"MajorVersion": 1, "MinorVersion": 1}
-        }
-        
-        # Simulate what connect() does
-        hub_instance._protocol_version = None
-        data = mock_response.get("Data", {})
-        if "MajorVersion" in data and "MinorVersion" in data:
-            major = data["MajorVersion"]
-            minor = data["MinorVersion"]
-            hub_instance._protocol_version = f"{major}.{minor}"
-        
-        assert hub_instance._protocol_version == "1.1"
-
-    @pytest.mark.asyncio
-    async def test_protocol_version_parsing_version_string(self, hub_instance):
-        """Test protocol version parsing with Version string."""
-        mock_response = {
-            "Status": 200,
-            "Data": {"Version": "1.0"}
-        }
-        
-        # Simulate what connect() does
-        hub_instance._protocol_version = None
-        data = mock_response.get("Data", {})
-        if "Version" in data:
-            hub_instance._protocol_version = data["Version"]
-        
-        assert hub_instance._protocol_version == "1.0"
-
-    @pytest.mark.asyncio
     async def test_concurrent_reconnection_prevention(self, hub_instance):
         """Test that concurrent reconnections are prevented."""
         hub_instance._ws = None
+        hub_instance._reconnect_wait = 0.01
         
         # Simulate reconnection in progress by locking the reconnect_lock
         await hub_instance._reconnect_lock.acquire()
@@ -471,57 +441,35 @@ class TestThermexHub:
         finally:
             hub_instance._reconnect_lock.release()
 
-    def test_connection_state_tracking(self, hub_instance):
-        """Test connection state is properly tracked."""
-        assert hub_instance._connection_state == "disconnected"
-        
-        hub_instance._connection_state = "connected"
-        assert hub_instance._connection_state == "connected"
-        
-        hub_instance._connection_state = "error"
-        assert hub_instance._connection_state == "error"
-
-    def test_pending_requests_cleanup(self, hub_instance):
-        """Test pending requests are properly tracked and cleaned."""
-        loop = asyncio.get_event_loop()
-        fut = loop.create_future()
-        hub_instance._pending["test"] = fut
-        
-        assert "test" in hub_instance._pending
-        
-        removed = hub_instance._pending.pop("test", None)
-        assert removed == fut
-        assert "test" not in hub_instance._pending
     @pytest.mark.asyncio
     async def test_reconnection_event_signals_waiters(self, hub_instance):
-        """Test that reconnection event properly signals waiting tasks."""
+        """A second caller waits for the reconnection in progress instead of starting its own."""
         hub_instance._ws = None
-        
-        # Mock successful connection
         mock_ws = MagicMock()
         mock_ws.closed = False
-        
-        async def mock_connect():
+        hood_answers = asyncio.Event()
+
+        async def slow_connect():
+            await hood_answers.wait()
             hub_instance._ws = mock_ws
-        
-        with patch.object(hub_instance, "connect", side_effect=mock_connect):
-            # Start reconnection in background
-            reconnect_task = asyncio.create_task(hub_instance._ensure_connected())
-            
-            # Give it a moment to acquire lock
-            await asyncio.sleep(0.1)
-            
-            # Now try to connect from another task - should wait for event
-            await hub_instance._ensure_connected()
-            
-            # Both should succeed
-            await reconnect_task
-            assert hub_instance._ws == mock_ws
+
+        with patch.object(hub_instance, "connect", side_effect=slow_connect) as connect:
+            first = asyncio.create_task(hub_instance._ensure_connected())
+            await asyncio.sleep(0.01)
+            second = asyncio.create_task(hub_instance._ensure_connected())
+            await asyncio.sleep(0.01)
+            assert not second.done()
+
+            hood_answers.set()
+            await asyncio.wait_for(asyncio.gather(first, second), timeout=1)
+
+        assert connect.call_count == 1
 
     @pytest.mark.asyncio
     async def test_wait_for_reconnection_timeout(self, hub_instance):
         """Test that waiting for reconnection times out properly."""
         hub_instance._ws = None
+        hub_instance._reconnect_wait = 0.01
         
         # Acquire lock but don't set event (simulates hanging reconnection)
         await hub_instance._reconnect_lock.acquire()
@@ -565,28 +513,16 @@ class TestThermexHub:
 
     @pytest.mark.asyncio
     async def test_close_during_reconnection_wait(self, hub_instance):
-        """Test that closing hub while waiting for reconnection works."""
+        """A waiter is told when the reconnection it waited for ended without a connection."""
         hub_instance._ws = None
-        
-        # Acquire lock (simulate reconnection in progress)
-        await hub_instance._reconnect_lock.acquire()
-        
-        async def wait_and_close():
-            await asyncio.sleep(0.1)
-            hub_instance._closing = True
-            hub_instance._reconnect_event.set()  # Unblock waiter
-            hub_instance._reconnect_lock.release()
-        
-        close_task = asyncio.create_task(wait_and_close())
-        
-        # This should eventually succeed or raise due to closing
-        try:
-            await hub_instance._wait_for_reconnection()
-        except ConnectionError:
-            pass  # Expected if connection still dead
-        
-        await close_task
-        assert hub_instance._closing
+        waiter = asyncio.create_task(hub_instance._wait_for_reconnection())
+        await asyncio.sleep(0)
+
+        hub_instance._closing = True
+        hub_instance._reconnect_event.set()
+
+        with pytest.raises(ConnectionError, match="connection failed"):
+            await waiter
 
 class TestThermexHubLifecycle:
     """Regression tests for connection cleanup and request queueing."""

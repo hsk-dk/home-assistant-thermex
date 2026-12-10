@@ -163,17 +163,13 @@ class TestRuntimeManager:
         assert runtime_manager.get_filter_time() == 15.5
 
     @pytest.mark.asyncio
-    async def test_runtime_hours_never_negative(self, runtime_manager):
-        """Test that runtime hours never returns negative values."""
+    async def test_runtime_hours_never_negative(self, runtime_manager, mock_store):
+        """A negative running time in storage is not taken over."""
+        mock_store.async_load = AsyncMock(return_value={"runtime_hours": -10.0})
+
         await runtime_manager.load()
-        
-        # Even if data gets corrupted
-        runtime_manager._data["runtime_hours"] = -10.0
-        
-        # The getter should not return negative (though validation should prevent this)
-        # Just verify it doesn't crash
-        result = runtime_manager.get_runtime_hours()
-        assert isinstance(result, float)
+
+        assert runtime_manager.get_runtime_hours() == 0
 
     @pytest.mark.asyncio
     async def test_load_invalid_runtime_type(self, runtime_manager, mock_store):
