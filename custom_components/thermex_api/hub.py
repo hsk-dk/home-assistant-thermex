@@ -10,7 +10,7 @@ from aiohttp import ClientWebSocketResponse, WSMsgType
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import (
@@ -81,6 +81,7 @@ class ThermexHub:
         # Set by the integration: called once when the hood rejects the password
         self.on_auth_failure: Callable[[], None] | None = None
         self._protocol_version: str | None = None
+        self.mac: str | None = None  # known once the hood has announced itself (DHCP)
 
         self._connection_state: str = "disconnected"
         self.last_status: dict[str, Any] | None = None
@@ -816,14 +817,19 @@ class ThermexHub:
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Return device info."""
-        return DeviceInfo(
+        """Return device info.
+
+        The hood tells its protocol version, not a firmware version, so none is shown.
+        """
+        info = DeviceInfo(
             identifiers={(DOMAIN, self.unique_id)},
             manufacturer="Thermex",
             name="Thermex Hood",
             model="ESP-API",
-            sw_version=self.protocol_version
         )
+        if self.mac:
+            info["connections"] = {(CONNECTION_NETWORK_MAC, self.mac)}
+        return info
 
     @property
     def host(self) -> str:

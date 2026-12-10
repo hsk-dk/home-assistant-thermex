@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     CONF_DEVICE_ID,
+    CONF_MAC,
     ENTITY_MATCH_ALL,
     EVENT_HOMEASSISTANT_STOP,
 )
@@ -21,6 +22,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import service
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -162,6 +164,23 @@ async def _reset_stored_runtime(hass: HomeAssistant, entry: ThermexConfigEntry) 
     await runtime_manager.save()
 
 
+def _update_known_device(hass: HomeAssistant, entry: ThermexConfigEntry, hub: ThermexHub) -> None:
+    """Correct what an earlier version, or an earlier address, left on the device.
+
+    The registry keeps what it was once told: the protocol version that was shown as
+    firmware, and a MAC address that is no longer known to be the hood's.
+    """
+    registry = dr.async_get(hass)
+    # None yet on a first setup: the entities create it
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        if (DOMAIN, hub.unique_id) not in device.identifiers:
+            continue
+        connections = {c for c in device.connections if c[0] != dr.CONNECTION_NETWORK_MAC}
+        if hub.mac:
+            connections.add((dr.CONNECTION_NETWORK_MAC, hub.mac))
+        registry.async_update_device(device.id, sw_version=None, new_connections=connections)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> bool:
     """Set up Thermex API from a config entry."""
     integration = await async_get_integration(hass, DOMAIN)
@@ -181,6 +200,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
 
     # 2) Create and connect the Hub
     hub = ThermexHub(hass, host, api_key, entry.entry_id, entry.data.get(CONF_DEVICE_ID))
+    hub.mac = entry.data.get(CONF_MAC)
     try:
         await hub.connect()
     except ThermexAuthError as err:
@@ -209,6 +229,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThermexConfigEntry) -> b
         coordinator.delayed_off.restore()
         async_stop_watching(hass, entry.entry_id)
         OfflineIssue(hass, entry, hub).start()
+
+        _update_known_device(hass, entry, hub)
 
         # 4) Share everything with the platforms
         entry.runtime_data = ThermexData(
