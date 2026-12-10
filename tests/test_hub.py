@@ -770,6 +770,21 @@ class TestThermexHubUpdates:
             await hub.send_update({"Fan": {"fanonoff": 1, "fanspeed": 2}})
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [401, 500])
+    async def test_only_400_can_mean_applied(self, hub, status):
+        """The state may already match: another error is still an error."""
+        from custom_components.thermex_api.hub import ThermexRequestError
+
+        async def fake_send(request, body):
+            if request == "Update":
+                return {"Status": status}
+            return {"Status": 200, "Data": {"Fan": {"fanonoff": 1, "fanspeed": 2}}}
+
+        hub.send_request = fake_send
+        with pytest.raises(ThermexRequestError):
+            await hub.send_update({"Fan": {"fanonoff": 1, "fanspeed": 2}})
+
+    @pytest.mark.asyncio
     async def test_fan_400_with_failed_readback_raises(self, hub):
         from custom_components.thermex_api.hub import ThermexRequestError
 

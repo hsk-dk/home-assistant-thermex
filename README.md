@@ -62,7 +62,7 @@ In the **Thermex Remote** app:
 - **Runtime Tracking**: Persistent filter runtime tracking with reset functionality
 - **Dual Filter Alerts**: Monitor both runtime hours (default: 30h) and days since reset (default: 90 days)
 - **Automatic Reconnection**: Built-in watchdog monitors connection and automatically reconnects on failures
-- **Real-time Updates**: The hood pushes every state change over WebSocket
+- **Real-time Updates**: Changes made with the hood's remote show up at once; changes made by another program connected to the hood show up within about 30 seconds
 - **Diagnostic Support**: Built-in diagnostics for troubleshooting (Settings → Devices → Thermex Hood → Download Diagnostics)
 - **Multi-language Support**: Full localisation in English, Danish, Swedish, Norwegian, Finnish, German and Spanish
 
@@ -185,7 +185,7 @@ sequence:
 2. **Entities unavailable or connection drops**:
    - The fan and lights become unavailable while the hood is offline and recover automatically; the integration reconnects by itself
    - A hood that loses power or drops off the network without closing the connection is detected by the connection watchdog, marked unavailable and reconnected
-   - If the hood keeps closing the connection right after it opens (for instance while the Thermex app or another client holds it), the integration waits longer between attempts (5 seconds, doubling up to 60) and only logs at debug level after the first few; it goes back to normal as soon as a connection holds
+   - If the hood keeps closing the connection right after it opens, the integration waits longer between attempts (5 seconds, doubling up to 60) and only logs at debug level after the first few; it goes back to normal as soon as a connection holds
    - After an hour offline, a notice appears under **Settings → System → Repairs** with things to check; it goes away when the hood is back
    - The *Connection status* sensor (diagnostic, disabled by default) shows the state and why the last connection was lost
    - Set the log level to debug (see below) and check the Home Assistant log for details
