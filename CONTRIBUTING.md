@@ -90,10 +90,11 @@ A merged pull request appears in the release notes under its title, without the 
    pytest
    ```
 
-4. **Linting** (must pass in CI):
+4. **Linting and type checking** (must pass in CI):
    ```bash
-   pip install ruff
-   ruff check custom_components/thermex_api
+   pip install ruff mypy
+   ruff check custom_components/thermex_api tests
+   mypy custom_components/thermex_api
    ```
 
 ## Testing

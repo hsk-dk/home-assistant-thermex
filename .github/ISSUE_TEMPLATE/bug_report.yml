@@ -56,8 +56,7 @@ body:
       options:
         - Home Assistant OS
         - Home Assistant Container
-        - Home Assistant Supervised
-        - Home Assistant Core
+        - Other
   - type: markdown
     attributes:
       value: |
