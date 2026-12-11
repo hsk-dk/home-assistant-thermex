@@ -279,7 +279,6 @@ Issues and feature requests are welcome! Please use the [GitHub Issues](https://
 This repository uses automated workflows for release management:
 
 - **📖 [Complete Workflows Guide](WORKFLOWS_GUIDE.md)** - Detailed documentation for developers and maintainers
-- **🚀 [Quick Reference](WORKFLOWS_QUICKREF.md)** - Quick lookup for common tasks
 
 #### For Contributors
 1. Use proper branch naming: `feature/new-sensor`, `fix/bug-description`
