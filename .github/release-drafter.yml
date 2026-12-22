@@ -57,7 +57,7 @@ categories:
 # them on its own pull requests (a major bump of an Action is not a major
 # release of the integration), and dependabot.yml cannot turn that off
 
-change-template: '- $TITLE (#$NUMBER) @$AUTHOR'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) @$CHANGE_AUTHOR'
 change-title-escapes: '\<*_&'
 
 # "fix: the thing" is listed as "the thing"
