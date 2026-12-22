@@ -5,3 +5,5 @@ pytest-cov>=4.1.0
 pytest-timeout>=2.3.0
 pytest-homeassistant-custom-component>=0.13.0
 homeassistant>=2026.2.0
+# habluetooth 10 renames recover_adapter, which the test harness patches: every test fails with it
+habluetooth<10
