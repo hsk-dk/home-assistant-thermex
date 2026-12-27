@@ -12,6 +12,13 @@ from custom_components.thermex_api.const import (
 from custom_components.thermex_api.hub import ThermexAuthError, ThermexHub
 
 
+def as_mapping(device_info) -> dict:
+    """Read a DeviceInfo, a TypedDict in older Home Assistant and a dataclass in newer."""
+    if hasattr(device_info, "as_dict"):
+        return device_info.as_dict()
+    return dict(device_info)
+
+
 async def until(predicate, seconds: float = 5.0) -> None:
     """Wait for a condition instead of sleeping a fixed time (which is flaky when CI is busy)."""
     async with asyncio.timeout(seconds):
@@ -48,12 +55,22 @@ class TestThermexHub:
 
     def test_device_info(self, hub_instance):
         """Test device info property."""
-        device_info = hub_instance.device_info
+        device_info = as_mapping(hub_instance.device_info)
         assert device_info["identifiers"] == {(DOMAIN, hub_instance.unique_id)}
         assert device_info["manufacturer"] == "Thermex"
         assert device_info["name"] == "Thermex Hood"
         assert device_info["model"] == "ESP-API"  # no IP address in static device data
         assert "192.168.1.100" not in str(device_info)
+        assert not device_info["connections"]  # the MAC address is not known yet
+
+    def test_device_info_with_mac_uses_no_deprecated_dict_access(self, hub_instance, caplog):
+        """Home Assistant 2027.12 removes dict-style access to DeviceInfo."""
+        hub_instance.mac = "aa:bb:cc:dd:ee:ff"
+
+        device_info = hub_instance.device_info
+
+        assert as_mapping(device_info)["connections"] == {("mac", "aa:bb:cc:dd:ee:ff")}
+        assert "deprecated" not in caplog.text
 
     def test_protocol_version_property(self, hub_instance):
         """Test protocol version property."""
@@ -873,7 +890,7 @@ class TestThermexHubIdentity:
         hub = ThermexHub(hass, "10.0.0.9", "pw", "entry", "thermex_abc123")
 
         assert hub.unique_id == "thermex_abc123"
-        assert hub.device_info["identifiers"] == {(DOMAIN, "thermex_abc123")}
+        assert as_mapping(hub.device_info)["identifiers"] == {(DOMAIN, "thermex_abc123")}
 
     def test_changing_host_does_not_change_ids(self, event_loop):
         hass = MagicMock()
