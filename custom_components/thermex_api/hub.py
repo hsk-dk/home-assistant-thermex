@@ -823,15 +823,13 @@ class ThermexHub:
 
         The hood tells its protocol version, not a firmware version, so none is shown.
         """
-        info = DeviceInfo(
+        return DeviceInfo(
             identifiers={(DOMAIN, self.unique_id)},
+            connections={(CONNECTION_NETWORK_MAC, self.mac)} if self.mac else set(),
             manufacturer="Thermex",
             name="Thermex Hood",
             model="ESP-API",
         )
-        if self.mac:
-            info["connections"] = {(CONNECTION_NETWORK_MAC, self.mac)}
-        return info
 
     @property
     def host(self) -> str:
